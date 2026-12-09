@@ -1,6 +1,8 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { AdminSidebar } from "@/components/admin/admin-sidebar";
+import { DriveHealthBanner } from "@/components/admin/drive-health-banner";
+import { checkDriveHealth } from "@/lib/google/oauth";
 
 export default async function AdminDashboardLayout({
   children,
@@ -18,10 +20,13 @@ export default async function AdminDashboardLayout({
     redirect("/admin/login");
   }
 
+  const driveHealth = await checkDriveHealth(supabase);
+
   return (
     <div className="flex min-h-screen">
       <AdminSidebar />
       <main className="flex-1 overflow-y-auto bg-background p-8">
+        <DriveHealthBanner health={driveHealth} />
         {children}
       </main>
     </div>

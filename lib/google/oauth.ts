@@ -226,3 +226,21 @@ export async function disconnectGoogle(client?: DB): Promise<void> {
   const supabase = db(client);
   await supabase.from("google_tokens").delete().eq("singleton", true);
 }
+
+export type DriveHealth = "ok" | "disconnected" | "expired" | "error";
+
+// Comprueba que la conexión con Drive siga funcionando de verdad (no solo que
+// exista la fila): intenta obtener un access token válido, renovándolo si
+// hace falta. Así el panel avisa cuando Google revoca/expira el permiso en vez
+// de que las fotos dejen de cargar en silencio.
+export async function checkDriveHealth(client?: DB): Promise<DriveHealth> {
+  const { connected } = await getGoogleConnection(client);
+  if (!connected) return "disconnected";
+  try {
+    await getValidAccessToken(client);
+    return "ok";
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    return msg.includes("expiró o fue revocada") ? "expired" : "error";
+  }
+}
