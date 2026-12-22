@@ -34,6 +34,113 @@ export type Database = {
   }
   public: {
     Tables: {
+      mail_brands: {
+        Row: {
+          brevo_key_env: string
+          created_at: string
+          default_list_id: number | null
+          example_html: string | null
+          id: string
+          name: string
+          reply_to: string | null
+          sender_email: string
+          sender_name: string
+          style_guide: string
+          test_email: string | null
+          updated_at: string
+        }
+        Insert: {
+          brevo_key_env?: string
+          created_at?: string
+          default_list_id?: number | null
+          example_html?: string | null
+          id?: string
+          name: string
+          reply_to?: string | null
+          sender_email: string
+          sender_name: string
+          style_guide?: string
+          test_email?: string | null
+          updated_at?: string
+        }
+        Update: {
+          brevo_key_env?: string
+          created_at?: string
+          default_list_id?: number | null
+          example_html?: string | null
+          id?: string
+          name?: string
+          reply_to?: string | null
+          sender_email?: string
+          sender_name?: string
+          style_guide?: string
+          test_email?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      mail_drafts: {
+        Row: {
+          ai_cost_usd: number
+          brand_id: string
+          brevo_campaign_id: number | null
+          created_at: string
+          html: string | null
+          id: string
+          list_id: number | null
+          messages: Json
+          preview_text: string | null
+          scheduled_at: string | null
+          sent_at: string | null
+          status: string
+          subject: string | null
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          ai_cost_usd?: number
+          brand_id: string
+          brevo_campaign_id?: number | null
+          created_at?: string
+          html?: string | null
+          id?: string
+          list_id?: number | null
+          messages?: Json
+          preview_text?: string | null
+          scheduled_at?: string | null
+          sent_at?: string | null
+          status?: string
+          subject?: string | null
+          title?: string
+          updated_at?: string
+        }
+        Update: {
+          ai_cost_usd?: number
+          brand_id?: string
+          brevo_campaign_id?: number | null
+          created_at?: string
+          html?: string | null
+          id?: string
+          list_id?: number | null
+          messages?: Json
+          preview_text?: string | null
+          scheduled_at?: string | null
+          sent_at?: string | null
+          status?: string
+          subject?: string | null
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mail_drafts_brand_id_fkey"
+            columns: ["brand_id"]
+            isOneToOne: false
+            referencedRelation: "mail_brands"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       crm_accounts: {
         Row: {
           address: string | null
