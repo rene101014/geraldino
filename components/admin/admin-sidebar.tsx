@@ -10,6 +10,7 @@ import {
   Users,
   Briefcase,
   Inbox,
+  Mail,
   Camera,
   Building2,
   ReceiptText,
@@ -29,6 +30,7 @@ const NAV_ITEMS = [
   { href: "/admin/clientes", label: "Logos", icon: Users, exact: false },
   { href: "/admin/galerias", label: "Galerías", icon: Camera, exact: false },
   { href: "/admin/leads", label: "Mensajes", icon: Inbox, exact: false },
+  { href: "/admin/mailing", label: "Mailing", icon: Mail, exact: false },
 ] as const;
 
 export function AdminSidebar() {
