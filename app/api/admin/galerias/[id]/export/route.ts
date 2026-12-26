@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { isAdmin } from "@/lib/auth/member";
 
 // Exporta los nombres de archivo seleccionados como .txt (uno por línea) para
 // importarlos en Lightroom Classic. Solo admin.
@@ -8,10 +9,7 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> },
 ) {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return new NextResponse("No autorizado", { status: 401 });
+  if (!(await isAdmin())) return new NextResponse("No autorizado", { status: 401 });
 
   const { id } = await params;
   const submissionId = new URL(request.url).searchParams.get("submission");

@@ -11,6 +11,6 @@ export const config = {
   // supabase.auth.getUser() — una llamada de red bloqueante contra el
   // servidor de Auth antes de servir una página que no necesita sesión.
   // Eso se sumaba al tiempo de carga de todo visitante. El sitio público
-  // es anónimo; solo /admin necesita sesión.
-  matcher: ["/admin/:path*"],
+  // es anónimo; solo /admin y /oficina necesitan sesión.
+  matcher: ["/admin/:path*", "/oficina/:path*"],
 };

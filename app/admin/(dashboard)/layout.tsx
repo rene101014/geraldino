@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { getMember } from "@/lib/auth/member";
 import { AdminSidebar } from "@/components/admin/admin-sidebar";
 import { DriveHealthBanner } from "@/components/admin/drive-health-banner";
 import { checkDriveHealth } from "@/lib/google/oauth";
@@ -18,6 +19,11 @@ export default async function AdminDashboardLayout({
   // profundidad por si este layout se alcanza sin pasar por el middleware.
   if (!user) {
     redirect("/admin/login");
+  }
+
+  // El equipo (camarógrafo, editor) tiene su propio espacio.
+  if ((await getMember())?.role !== "admin") {
+    redirect("/oficina");
   }
 
   const driveHealth = await checkDriveHealth(supabase);

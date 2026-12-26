@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { isAdmin } from "@/lib/auth/member";
 import { fetchThumbnail } from "@/lib/google/drive";
 
 // Proxy solo-admin para previsualizar miniaturas de Drive en el panel.
@@ -8,10 +9,7 @@ export async function GET(
   { params }: { params: Promise<{ fileId: string }> },
 ) {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) {
+  if (!(await isAdmin())) {
     return new NextResponse("No autorizado", { status: 401 });
   }
 

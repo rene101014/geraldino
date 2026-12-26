@@ -21,8 +21,11 @@ const AUTH_ENDPOINT = "https://accounts.google.com/o/oauth2/v2/auth";
 const TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token";
 const USERINFO_ENDPOINT = "https://www.googleapis.com/oauth2/v2/userinfo";
 
-// Solo lectura de Drive; nunca modificamos los archivos del usuario.
+// Lectura de todo el Drive (galerías) + escritura SOLO en lo que crea esta app
+// (carpetas de la oficina). drive.file no permite tocar archivos ajenos.
+export const DRIVE_WRITE_SCOPE = "https://www.googleapis.com/auth/drive.file";
 const SCOPES = [
+  DRIVE_WRITE_SCOPE,
   "https://www.googleapis.com/auth/drive.readonly",
   "https://www.googleapis.com/auth/userinfo.email",
 ];
@@ -224,6 +227,16 @@ export async function getGoogleConnection(client?: DB): Promise<{
     connected: !!data?.refresh_token,
     email: data?.google_email ?? null,
   };
+}
+
+// ¿La conexión guardada permite crear carpetas y subir archivos?
+export async function canWriteDrive(): Promise<boolean> {
+  const { data } = await createServiceClient()
+    .from("google_tokens")
+    .select("scope")
+    .eq("singleton", true)
+    .maybeSingle();
+  return (data?.scope ?? "").split(" ").includes(DRIVE_WRITE_SCOPE);
 }
 
 export async function disconnectGoogle(client?: DB): Promise<void> {

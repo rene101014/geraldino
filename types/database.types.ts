@@ -34,6 +34,183 @@ export type Database = {
   }
   public: {
     Tables: {
+      team_members: {
+        Row: {
+          user_id: string
+          name: string
+          email: string
+          whatsapp: string | null
+          role: string
+          active: boolean
+          last_link_at: string | null
+          created_at: string
+        }
+        Insert: {
+          user_id: string
+          name: string
+          email: string
+          whatsapp?: string | null
+          role: string
+          active?: boolean
+          last_link_at?: string | null
+          created_at?: string
+        }
+        Update: {
+          user_id?: string
+          name?: string
+          email?: string
+          whatsapp?: string | null
+          role?: string
+          active?: boolean
+          last_link_at?: string | null
+          created_at?: string
+        }
+        Relationships: []
+      }
+      office_jobs: {
+        Row: {
+          id: string
+          title: string
+          account_id: string | null
+          client_name: string
+          client_email: string | null
+          client_whatsapp: string | null
+          shoot_date: string
+          shoot_time: string | null
+          location: string | null
+          brief: string | null
+          due_date: string | null
+          camera_id: string | null
+          editor_id: string | null
+          requires_approval: boolean
+          status: string
+          folder_id: string | null
+          raw_folder_id: string | null
+          refs_folder_id: string | null
+          finals_folder_id: string | null
+          delivery_token: string
+          delivered_at: string | null
+          late_alert_on: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          title: string
+          account_id?: string | null
+          client_name: string
+          client_email?: string | null
+          client_whatsapp?: string | null
+          shoot_date: string
+          shoot_time?: string | null
+          location?: string | null
+          brief?: string | null
+          due_date?: string | null
+          camera_id?: string | null
+          editor_id?: string | null
+          requires_approval?: boolean
+          status?: string
+          folder_id?: string | null
+          raw_folder_id?: string | null
+          refs_folder_id?: string | null
+          finals_folder_id?: string | null
+          delivery_token: string
+          delivered_at?: string | null
+          late_alert_on?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          title?: string
+          account_id?: string | null
+          client_name?: string
+          client_email?: string | null
+          client_whatsapp?: string | null
+          shoot_date?: string
+          shoot_time?: string | null
+          location?: string | null
+          brief?: string | null
+          due_date?: string | null
+          camera_id?: string | null
+          editor_id?: string | null
+          requires_approval?: boolean
+          status?: string
+          folder_id?: string | null
+          raw_folder_id?: string | null
+          refs_folder_id?: string | null
+          finals_folder_id?: string | null
+          delivery_token?: string
+          delivered_at?: string | null
+          late_alert_on?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      office_files: {
+        Row: {
+          id: string
+          job_id: string
+          kind: string
+          drive_file_id: string | null
+          url: string | null
+          name: string
+          mime_type: string | null
+          size_bytes: number | null
+          uploaded_by: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          job_id: string
+          kind: string
+          drive_file_id?: string | null
+          url?: string | null
+          name: string
+          mime_type?: string | null
+          size_bytes?: number | null
+          uploaded_by?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          job_id?: string
+          kind?: string
+          drive_file_id?: string | null
+          url?: string | null
+          name?: string
+          mime_type?: string | null
+          size_bytes?: number | null
+          uploaded_by?: string | null
+          created_at?: string
+        }
+        Relationships: []
+      }
+      office_events: {
+        Row: {
+          id: string
+          job_id: string
+          actor_id: string | null
+          message: string
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          job_id: string
+          actor_id?: string | null
+          message: string
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          job_id?: string
+          actor_id?: string | null
+          message?: string
+          created_at?: string
+        }
+        Relationships: []
+      }
       mail_brands: {
         Row: {
           brevo_key_env: string

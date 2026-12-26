@@ -14,6 +14,7 @@ import {
   Camera,
   Building2,
   ReceiptText,
+  Clapperboard,
   LogOut,
 } from "lucide-react";
 import { signOut } from "@/app/admin/login/actions";
@@ -25,6 +26,7 @@ const NAV_ITEMS = [
   { href: "/admin/contenido", label: "Inicio y bio", icon: FileText, exact: false },
   { href: "/admin/portafolio", label: "Portafolio", icon: Images, exact: false },
   { href: "/admin/servicios", label: "Servicios", icon: Briefcase, exact: false },
+  { href: "/admin/oficina", label: "Oficina", icon: Clapperboard, exact: false },
   { href: "/admin/crm", label: "CRM", icon: Building2, exact: false },
   { href: "/admin/cotizaciones", label: "Cotizaciones", icon: ReceiptText, exact: false },
   { href: "/admin/clientes", label: "Logos", icon: Users, exact: false },

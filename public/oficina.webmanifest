@@ -1,0 +1,12 @@
+{
+  "name": "Oficina Geraldino",
+  "short_name": "Oficina",
+  "start_url": "/oficina",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#030202",
+  "theme_color": "#030202",
+  "icons": [
+    { "src": "/oficina-icon.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
