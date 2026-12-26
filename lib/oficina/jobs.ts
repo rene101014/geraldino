@@ -315,7 +315,8 @@ export async function deliverJob(
     await logEvent(
       job.id,
       null,
-      ok ? `Correo enviado a ${to}.` : "No se pudo enviar el correo al cliente.",
+      // Sin la dirección: el historial lo leen el camarógrafo y el editor.
+      ok ? "Correo enviado al cliente." : "No se pudo enviar el correo al cliente.",
     );
   }
   return done;
