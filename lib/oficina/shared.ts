@@ -7,8 +7,10 @@ export type OfficeEvent = Tables["office_events"]["Row"];
 export type FileKind = "raw" | "ref" | "final";
 
 export const STATUS_LABELS: Record<string, string> = {
+  solicitado: "Por confirmar",
   programado: "Por grabar",
   en_edicion: "En edición",
+  en_cliente: "Material entregado",
   en_revision: "Por aprobar",
   entregado: "Entregado",
   cancelado: "Cancelado",
@@ -19,6 +21,8 @@ export const ROLE_LABELS: Record<string, string> = {
   camarografo: "Camarógrafo",
   editor: "Editor",
   finanzas: "Finanzas",
+  cliente: "Cliente",
+  cliente_editor: "Editor del cliente",
 };
 
 // Fecha de hoy (AAAA-MM-DD) en República Dominicana, no en UTC.
@@ -44,6 +48,12 @@ export function isLate(job: Pick<OfficeJob, "status" | "shoot_date" | "due_date"
     return !!job.due_date && job.due_date < today;
   }
   return false;
+}
+
+// Las referencias son del cliente si él pidió el trabajo, o si ya le entregamos
+// el material. En los demás casos pueden ser notas internas del estudio.
+export function clientSeesRefs(job: Pick<OfficeJob, "status" | "requested_by">): boolean {
+  return !!job.requested_by || job.status === "en_cliente";
 }
 
 // Teléfono a formato wa.me. En RD los números de 10 dígitos llevan el 1.

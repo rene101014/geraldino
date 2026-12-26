@@ -8,7 +8,8 @@ import {
   syncFolderAccess,
 } from "@/lib/google/drive-write";
 import { sendNotice } from "@/lib/oficina/notify";
-import { formatDay, type FileKind, type OfficeJob } from "@/lib/oficina/shared";
+import type { Database } from "@/types/database.types";
+import { clientSeesRefs, formatDay, type FileKind, type OfficeJob } from "@/lib/oficina/shared";
 
 export const newToken = () => randomBytes(24).toString("base64url");
 
@@ -26,8 +27,49 @@ export async function getJobFor(
     .maybeSingle();
   if (!job) return null;
   if (me.role === "admin") return { me, job };
+  if (me.role === "cliente") return (await inMyAccount(me, job)) ? { me, job } : null;
   if (job.status === "cancelado") return null;
-  return isCamera(me, job) || isEditor(me, job) ? { me, job } : null;
+  const allowed =
+    isCamera(me, job) ||
+    isEditor(me, job) ||
+    isClientEditor(me, job) ||
+    // Las solicitudes sin confirmar las puede tomar cualquier camarógrafo.
+    (me.role === "camarografo" && job.status === "solicitado");
+  return allowed ? { me, job } : null;
+}
+
+// Cuentas del CRM que ve un cliente: la suya y, si es agencia, sus marcas.
+export async function myAccounts(me: TeamMember): Promise<{ id: string; name: string }[]> {
+  if (me.role !== "cliente" || !me.account_id) return [];
+  const { data } = await createServiceClient()
+    .from("crm_accounts")
+    .select("id, name")
+    .or(`id.eq.${me.account_id},parent_id.eq.${me.account_id}`)
+    .order("name");
+  return data ?? [];
+}
+
+async function inMyAccount(me: TeamMember, job: OfficeJob): Promise<boolean> {
+  return !!job.account_id && (await myAccounts(me)).some((a) => a.id === job.account_id);
+}
+
+// Dueños con usuario en el portal para la cuenta de este trabajo (o su agencia).
+export async function clientOwners(job: Pick<OfficeJob, "account_id">): Promise<TeamMember[]> {
+  if (!job.account_id) return [];
+  const db = createServiceClient();
+  const { data: account } = await db
+    .from("crm_accounts")
+    .select("id, parent_id")
+    .eq("id", job.account_id)
+    .maybeSingle();
+  if (!account) return [];
+  const { data } = await db
+    .from("team_members")
+    .select("*")
+    .eq("role", "cliente")
+    .eq("active", true)
+    .in("account_id", account.parent_id ? [account.id, account.parent_id] : [account.id]);
+  return data ?? [];
 }
 
 export const isCamera = (me: TeamMember, job: OfficeJob) =>
@@ -35,10 +77,20 @@ export const isCamera = (me: TeamMember, job: OfficeJob) =>
 export const isEditor = (me: TeamMember, job: OfficeJob) =>
   me.role === "editor" && job.editor_id === me.user_id;
 
+// El editor del cliente solo ve el trabajo mientras el material es del cliente.
+export const isClientEditor = (me: TeamMember, job: OfficeJob) =>
+  me.role === "cliente_editor" &&
+  job.client_editor_id === me.user_id &&
+  job.status === "en_cliente";
+
 export function canUpload(me: TeamMember, job: OfficeJob, kind: FileKind): boolean {
   const open = job.status !== "entregado" && job.status !== "cancelado";
   if (me.role === "admin") return open;
-  if (kind === "raw") return isCamera(me, job) && open;
+  if (kind === "raw") return isCamera(me, job) && (job.status === "programado" || job.status === "en_edicion" || job.status === "en_cliente");
+  if (kind === "ref") {
+    // getJobFor ya comprobó que el trabajo es de su cuenta.
+    return me.role === "cliente" && (job.status === "solicitado" || job.status === "programado");
+  }
   if (kind === "final") return isEditor(me, job) && job.status === "en_edicion";
   return false;
 }
@@ -107,18 +159,26 @@ export async function ensureJobFolders(job: OfficeJob): Promise<OfficeJob> {
   return data;
 }
 
-// El camarógrafo escribe en Material; el editor lo lee. Ambos ven Referencias.
+// El camarógrafo escribe en Material y lo lee quien edita: nuestro editor o, si
+// el material se le entregó al cliente, él y el editor que haya elegido.
 export async function syncJobAccess(job: OfficeJob): Promise<string[]> {
   if (!job.raw_folder_id || !job.refs_folder_id) return [];
-  const [cam, ed] = await Promise.all([memberById(job.camera_id), memberById(job.editor_id)]);
+  const toClient = job.status === "en_cliente";
+  const [cam, ed, owners] = await Promise.all([
+    memberById(job.camera_id),
+    memberById(toClient ? job.client_editor_id : job.editor_id),
+    clientSeesRefs(job) ? clientOwners(job) : [],
+  ]);
+  const asReaders = (list: (TeamMember | null)[]) =>
+    list.flatMap((m) => (m ? [{ email: m.email, role: "reader" as const }] : []));
   const failed = [
     ...(await syncFolderAccess(job.raw_folder_id, [
       ...(cam ? [{ email: cam.email, role: "writer" as const }] : []),
-      ...(ed ? [{ email: ed.email, role: "reader" as const }] : []),
+      ...asReaders(toClient ? [ed, ...owners] : [ed]),
     ])),
     ...(await syncFolderAccess(
       job.refs_folder_id,
-      [cam, ed].flatMap((m) => (m ? [{ email: m.email, role: "reader" as const }] : [])),
+      asReaders([cam, ed, ...owners]),
     )),
   ];
   return [...new Set(failed)];
@@ -175,6 +235,37 @@ export async function notifyEditor(job: OfficeJob, changes?: string) {
   );
 }
 
+// Pedido nuevo: a René y a los camarógrafos, para que lo tome quien pueda.
+export async function notifyRequest(job: OfficeJob, by: TeamMember) {
+  const { data: cams } = await createServiceClient()
+    .from("team_members")
+    .select("*")
+    .eq("role", "camarografo")
+    .eq("active", true);
+  await notify(job, [...(await admins()), ...(cams ?? [])], "Solicitud de agenda", [
+    `${by.name} pide una grabación para ${job.client_name}: ${formatDay(job.shoot_date)}${job.shoot_time ? `, ${job.shoot_time}` : ""}.`,
+    job.location ? `Lugar: ${job.location}` : "",
+    job.brief ?? "",
+  ]);
+}
+
+export async function notifyRequester(job: OfficeJob, subject: string, line: string) {
+  await notify(job, [await memberById(job.requested_by)], subject, [line]);
+}
+
+export async function notifyClientRaw(job: OfficeJob, owners: TeamMember[], note: string) {
+  await notify(job, owners, "Tu material ya está arriba", [
+    `El material de ${job.client_name} ya está en la plataforma. Puedes descargarlo o enviárselo a tu editor desde ahí.`,
+    note,
+  ]);
+}
+
+export async function notifyClientEditor(job: OfficeJob, by: TeamMember) {
+  await notify(job, [await memberById(job.client_editor_id)], "Material para editar", [
+    `${by.name} te envió el material de ${job.client_name}. Entra para descargarlo.`,
+  ]);
+}
+
 export async function notifyAdmins(job: OfficeJob, subject: string, lines: string[]) {
   await notify(job, await admins(), subject, lines);
 }
@@ -183,7 +274,7 @@ export async function notifyAdmins(job: OfficeJob, subject: string, lines: strin
 export async function moveJob(
   job: OfficeJob,
   from: string,
-  patch: { status: string; delivered_at?: string },
+  patch: Database["public"]["Tables"]["office_jobs"]["Update"] & { status: string },
 ): Promise<OfficeJob | null> {
   const { data } = await createServiceClient()
     .from("office_jobs")
@@ -207,9 +298,13 @@ export async function deliverJob(
   });
   if (!done) return null;
   await logEvent(job.id, actorId, "Entregado al cliente.");
-  if (done.client_email) {
+  // Al correo del trabajo; si no tiene, a los usuarios del cliente en el portal.
+  const recipients = done.client_email
+    ? [done.client_email]
+    : (await clientOwners(done)).map((m) => m.email);
+  for (const to of recipients) {
     const ok = await sendNotice({
-      to: done.client_email,
+      to,
       subject: `Tus archivos están listos: ${done.title}`,
       lines: [
         `Hola, ${done.client_name}.`,
@@ -220,7 +315,7 @@ export async function deliverJob(
     await logEvent(
       job.id,
       null,
-      ok ? `Correo enviado a ${done.client_email}.` : "No se pudo enviar el correo al cliente.",
+      ok ? `Correo enviado a ${to}.` : "No se pudo enviar el correo al cliente.",
     );
   }
   return done;

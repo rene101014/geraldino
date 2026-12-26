@@ -41,6 +41,7 @@ export type Database = {
           email: string
           whatsapp: string | null
           role: string
+          account_id: string | null
           active: boolean
           last_link_at: string | null
           created_at: string
@@ -51,6 +52,7 @@ export type Database = {
           email: string
           whatsapp?: string | null
           role: string
+          account_id?: string | null
           active?: boolean
           last_link_at?: string | null
           created_at?: string
@@ -61,6 +63,7 @@ export type Database = {
           email?: string
           whatsapp?: string | null
           role?: string
+          account_id?: string | null
           active?: boolean
           last_link_at?: string | null
           created_at?: string
@@ -84,6 +87,8 @@ export type Database = {
           editor_id: string | null
           requires_approval: boolean
           status: string
+          requested_by: string | null
+          client_editor_id: string | null
           folder_id: string | null
           raw_folder_id: string | null
           refs_folder_id: string | null
@@ -110,6 +115,8 @@ export type Database = {
           editor_id?: string | null
           requires_approval?: boolean
           status?: string
+          requested_by?: string | null
+          client_editor_id?: string | null
           folder_id?: string | null
           raw_folder_id?: string | null
           refs_folder_id?: string | null
@@ -136,6 +143,8 @@ export type Database = {
           editor_id?: string | null
           requires_approval?: boolean
           status?: string
+          requested_by?: string | null
+          client_editor_id?: string | null
           folder_id?: string | null
           raw_folder_id?: string | null
           refs_folder_id?: string | null

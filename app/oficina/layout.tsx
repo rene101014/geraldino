@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { getMember } from "@/lib/auth/member";
 import { signOut } from "@/app/admin/login/actions";
 import { Button } from "@/components/ui/button";
+import { createServiceClient } from "@/lib/supabase/service";
 import { ROLE_LABELS } from "@/lib/oficina/shared";
 
 export const metadata: Metadata = {
@@ -17,6 +18,10 @@ export default async function OfficeLayout({ children }: { children: React.React
   const me = await getMember();
   if (me?.role === "admin") redirect("/admin/oficina");
 
+  const { data: account } = me?.account_id
+    ? await createServiceClient().from("crm_accounts").select("name").eq("id", me.account_id).maybeSingle()
+    : { data: null };
+
   return (
     <div className="min-h-screen bg-background text-foreground">
       <header className="border-b border-border">
@@ -27,7 +32,7 @@ export default async function OfficeLayout({ children }: { children: React.React
             </Link>
             {me ? (
               <p className="text-xs text-muted-foreground">
-                {me.name}, {ROLE_LABELS[me.role]?.toLowerCase()}
+                {me.name}, {account?.name ?? ROLE_LABELS[me.role]?.toLowerCase()}
               </p>
             ) : null}
           </div>

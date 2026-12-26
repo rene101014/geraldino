@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
-import { canUpload, getJobFor } from "@/lib/oficina/jobs";
+import { canUpload, clientOwners, getJobFor } from "@/lib/oficina/jobs";
 import { loadJobDetails } from "@/lib/oficina/load";
 import { getSiteUrl } from "@/lib/seo/site-url";
 import { whatsappUrl } from "@/lib/oficina/shared";
@@ -13,8 +13,11 @@ import {
   markFinalsReady,
   markRawReady,
   requestChanges,
+  returnToCamera,
 } from "@/app/oficina/actions";
 import { ActionButton, ActionForm } from "@/components/oficina/action-form";
+import { AcceptForm } from "@/components/oficina/accept-form";
+import { TargetSelect } from "@/components/oficina/target-select";
 import { JobForm } from "@/components/oficina/job-form";
 import { FileList, FolderLink, History, JobFacts, Section, StatusBadge } from "@/components/oficina/job-parts";
 import { Uploader } from "@/components/oficina/uploader";
@@ -30,6 +33,7 @@ export default async function AdminJobPage({ params }: { params: Promise<{ id: s
     loadJobDetails(job.id),
     (await createClient()).from("crm_accounts").select("id, name").order("name"),
   ]);
+  const owners = await clientOwners(job);
   const open = canUpload(me, job, "final");
   const link = `${getSiteUrl()}/entrega/${job.delivery_token}`;
   const message = `Hola, ${job.client_name}. Tus archivos de "${job.title}" ya están listos. Puedes verlos y descargarlos aquí: ${link}`;
@@ -46,6 +50,10 @@ export default async function AdminJobPage({ params }: { params: Promise<{ id: s
         </div>
         <StatusBadge job={job} />
       </div>
+
+      {job.status === "solicitado" ? (
+        <AcceptForm job={job} cameras={d.team.filter((m) => m.role === "camarografo" && m.active)} />
+      ) : null}
 
       {job.status === "en_revision" ? (
         <Section title="Revisa los finales">
@@ -110,7 +118,24 @@ export default async function AdminJobPage({ params }: { params: Promise<{ id: s
         ) : null}
         {open && job.finals_folder_id ? <Uploader jobId={job.id} kind="final" label="Subir finales tú mismo" /> : null}
         {job.status === "programado" ? (
-          <ActionForm action={markRawReady.bind(null, job.id)} submit="Marcar material como listo" variant="outline" />
+          <ActionForm action={markRawReady.bind(null, job.id)} submit="Marcar material como listo" variant="outline">
+            <TargetSelect job={job} team={d.team} owners={owners} />
+          </ActionForm>
+        ) : null}
+        {job.status === "en_cliente" ? (
+          <p className="text-sm text-muted-foreground">
+            El material lo tiene el cliente
+            {job.client_editor_id ? ` y se lo envió a ${d.names.get(job.client_editor_id)}` : ""}.
+          </p>
+        ) : null}
+        {job.status === "en_edicion" || job.status === "en_cliente" ? (
+          <ActionButton
+            action={returnToCamera.bind(null, job.id)}
+            label="Deshacer envío del material"
+            confirm="Sí, deshacerlo"
+            variant="ghost"
+            size="sm"
+          />
         ) : null}
         {job.status === "en_edicion" ? (
           <ActionForm action={markFinalsReady.bind(null, job.id)} submit="Marcar finales como listos" variant="outline" />
@@ -122,7 +147,7 @@ export default async function AdminJobPage({ params }: { params: Promise<{ id: s
           <summary className="cursor-pointer font-heading text-lg font-semibold">Editar trabajo</summary>
           <div className="mt-5 space-y-6">
             <JobForm key={job.updated_at} job={job} accounts={accounts.data ?? []} team={d.team} />
-            <ActionButton action={cancelJob.bind(null, job.id)} label="Cancelar trabajo" confirm="Sí, cancelarlo" variant="outline" />
+            <ActionButton action={cancelJob.bind(null, job.id)} label={job.status === "solicitado" ? "Rechazar solicitud" : "Cancelar trabajo"} confirm="Sí, cancelarlo" variant="outline" />
           </div>
         </details>
       ) : null}

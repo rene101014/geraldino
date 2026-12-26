@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { unwrap } from "@/lib/data/fetch-or-throw";
 import { addMember, memberLink, setMemberActive } from "@/app/oficina/actions";
 import { ActionButton, ActionForm } from "@/components/oficina/action-form";
+import { selectClass } from "@/components/oficina/job-form";
 import { Section } from "@/components/oficina/job-parts";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -11,6 +12,8 @@ import { ROLE_LABELS } from "@/lib/oficina/shared";
 
 export default async function TeamPage() {
   const supabase = await createClient();
+  const { data: accounts } = await supabase.from("crm_accounts").select("id, name").order("name");
+  const accountNames = new Map((accounts ?? []).map((a) => [a.id, a.name]));
   const team = unwrap(await supabase.from("team_members").select("*").order("created_at"), "el equipo") ?? [];
 
   return (
@@ -28,7 +31,8 @@ export default async function TeamPage() {
                 {m.name}
                 {m.active ? "" : " (sin acceso)"}
               </p>
-              <p className="text-sm text-muted-foreground">{ROLE_LABELS[m.role]}, {m.email}</p>
+              <p className="text-sm text-muted-foreground">{ROLE_LABELS[m.role]}
+                {m.account_id ? ` (${accountNames.get(m.account_id)})` : ""}, {m.email}</p>
             </div>
             {m.role !== "admin" ? (
               <div className="flex flex-wrap items-start gap-2">
@@ -61,11 +65,21 @@ export default async function TeamPage() {
             <Label htmlFor="whatsapp">WhatsApp (opcional)</Label>
             <Input id="whatsapp" name="whatsapp" type="tel" />
           </div>
-          <fieldset className="flex gap-5 text-sm">
+          <fieldset className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
             <legend className="mb-2 font-medium">Rol</legend>
             <label className="flex items-center gap-2"><input type="radio" name="role" value="camarografo" required className="accent-primary" /> Camarógrafo</label>
             <label className="flex items-center gap-2"><input type="radio" name="role" value="editor" className="accent-primary" /> Editor</label>
+            <label className="flex items-center gap-2"><input type="radio" name="role" value="cliente" className="accent-primary" /> Cliente</label>
+            <label className="flex items-center gap-2"><input type="radio" name="role" value="cliente_editor" className="accent-primary" /> Editor de un cliente</label>
           </fieldset>
+          <div className="space-y-1.5">
+            <Label htmlFor="account_id">Cuenta del CRM (solo clientes)</Label>
+            <select id="account_id" name="account_id" className={selectClass}>
+              <option value="">Ninguna</option>
+              {(accounts ?? []).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+            </select>
+            <p className="text-xs text-muted-foreground">Con una agencia, ve también los trabajos de sus marcas.</p>
+          </div>
         </ActionForm>
       </Section>
     </div>

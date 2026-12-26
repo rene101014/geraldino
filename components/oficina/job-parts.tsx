@@ -31,7 +31,7 @@ export function StatusBadge({ job }: { job: OfficeJob }) {
   );
 }
 
-export function JobFacts({ job }: { job: OfficeJob }) {
+export function JobFacts({ job, showBrief = true }: { job: OfficeJob; showBrief?: boolean }) {
   const facts = [
     ["Grabación", `${formatDay(job.shoot_date)}${job.shoot_time ? `, ${job.shoot_time}` : ""}`],
     ["Lugar", job.location],
@@ -47,7 +47,7 @@ export function JobFacts({ job }: { job: OfficeJob }) {
           </div>
         ))}
       </dl>
-      {job.brief ? <p className="whitespace-pre-line text-sm leading-relaxed">{job.brief}</p> : null}
+      {showBrief && job.brief ? <p className="whitespace-pre-line text-sm leading-relaxed">{job.brief}</p> : null}
     </Section>
   );
 }
@@ -74,7 +74,7 @@ export function FileList({
 }: {
   files: OfficeFile[];
   empty: string;
-  canRemove: boolean;
+  canRemove: boolean | ((f: OfficeFile) => boolean);
 }) {
   if (!files.length) return <p className="text-sm text-muted-foreground">{empty}</p>;
   return (
@@ -90,7 +90,7 @@ export function FileList({
             <ExternalLink className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
             <span className="truncate">{f.name}</span>
           </a>
-          {canRemove ? (
+          {(typeof canRemove === "function" ? canRemove(f) : canRemove) ? (
             <ActionButton
               action={removeFile.bind(null, f.job_id, f.id)}
               label="Quitar"

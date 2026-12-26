@@ -73,6 +73,25 @@ async function post<T>(url: string, body: unknown): Promise<T> {
   return data;
 }
 
+// Sube un archivo a la carpeta del trabajo y lo registra.
+export async function uploadToJob(
+  jobId: string,
+  kind: FileKind,
+  file: File,
+  onProgress: (pct: number) => void,
+) {
+  if (!file.size) throw new Error("El archivo está vacío.");
+  const base = `/api/oficina/${jobId}`;
+  const { url } = await post<{ url: string }>(`${base}/upload`, {
+    kind,
+    name: file.name,
+    type: file.type,
+    size: file.size,
+  });
+  const fileId = await sendToDrive(file, url, onProgress);
+  await post(`${base}/files`, { kind, fileId });
+}
+
 export function Uploader({ jobId, kind, label }: { jobId: string; kind: FileKind; label: string }) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
@@ -96,16 +115,7 @@ export function Uploader({ jobId, kind, label }: { jobId: string; kind: FileKind
       // De uno en uno: subir varios videos a la vez satura la conexión.
       queue.current = queue.current.then(async () => {
         try {
-          if (!file.size) throw new Error("El archivo está vacío.");
-          const base = `/api/oficina/${jobId}`;
-          const { url } = await post<{ url: string }>(`${base}/upload`, {
-            kind,
-            name: file.name,
-            type: file.type,
-            size: file.size,
-          });
-          const fileId = await sendToDrive(file, url, (pct) => patch({ pct }));
-          await post(`${base}/files`, { kind, fileId });
+          await uploadToJob(jobId, kind, file, (pct) => patch({ pct }));
           patch({ pct: 100, state: "listo" });
           router.refresh();
         } catch (e) {
