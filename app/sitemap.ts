@@ -3,7 +3,7 @@ import { getSiteUrl } from "@/lib/seo/site-url";
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const base = getSiteUrl();
-  const routes = ["", "/portafolio", "/clientes", "/contacto"];
+  const routes = ["", "/portafolio", "/clientes", "/contacto", "/privacidad"];
 
   return routes.map((route) => ({
     url: `${base}${route}`,

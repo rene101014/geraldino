@@ -103,7 +103,7 @@ export async function exchangeCodeAndStore(
   const expiry = new Date(Date.now() + tokens.expires_in * 1000).toISOString();
 
   const supabase = db(client);
-  await supabase.from("google_tokens").upsert(
+  const { error } = await supabase.from("google_tokens").upsert(
     {
       singleton: true,
       access_token: tokens.access_token,
@@ -115,6 +115,10 @@ export async function exchangeCodeAndStore(
     },
     { onConflict: "singleton" },
   );
+  // Sin esto el panel diría "conectado" aunque el token no se haya guardado.
+  if (error) {
+    throw new Error(`No se pudo guardar la conexión con Google: ${error.message}`);
+  }
 }
 
 async function fetchEmail(accessToken: string): Promise<string | null> {
@@ -225,4 +229,22 @@ export async function getGoogleConnection(client?: DB): Promise<{
 export async function disconnectGoogle(client?: DB): Promise<void> {
   const supabase = db(client);
   await supabase.from("google_tokens").delete().eq("singleton", true);
+}
+
+export type DriveHealth = "ok" | "disconnected" | "expired" | "error";
+
+// Comprueba que la conexión con Drive siga funcionando de verdad (no solo que
+// exista la fila): intenta obtener un access token válido, renovándolo si
+// hace falta. Así el panel avisa cuando Google revoca/expira el permiso en vez
+// de que las fotos dejen de cargar en silencio.
+export async function checkDriveHealth(client?: DB): Promise<DriveHealth> {
+  const { connected } = await getGoogleConnection(client);
+  if (!connected) return "disconnected";
+  try {
+    await getValidAccessToken(client);
+    return "ok";
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    return msg.includes("expiró o fue revocada") ? "expired" : "error";
+  }
 }
