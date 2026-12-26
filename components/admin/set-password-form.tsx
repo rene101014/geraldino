@@ -7,26 +7,30 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { createClient } from "@/lib/supabase/client";
 
-export function SetPasswordForm() {
+export function SetPasswordForm({ tokenHash }: { tokenHash?: string }) {
   const router = useRouter();
-  const supabase = createClient();
-  const [ready, setReady] = useState(false);
+  const [supabase] = useState(createClient);
+  // El enlace se gasta al guardar, no al abrir: así las vistas previas de
+  // WhatsApp o del correo no lo consumen.
+  const [verified, setVerified] = useState(!tokenHash);
+  const [ready, setReady] = useState(!!tokenHash);
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
   useEffect(() => {
+    if (tokenHash) return;
     supabase.auth.getSession().then(({ data }) => {
       if (data.session) {
         setReady(true);
       } else {
         setError(
-          "El link de invitación no es válido o ya expiró. Pedí uno nuevo.",
+          "Este enlace no sirve o ya venció. Pide uno nuevo en la pantalla de acceso.",
         );
       }
     });
-  }, [supabase]);
+  }, [supabase, tokenHash]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -42,6 +46,18 @@ export function SetPasswordForm() {
     }
 
     setPending(true);
+    if (!verified && tokenHash) {
+      const { error: linkError } = await supabase.auth.verifyOtp({
+        type: "recovery",
+        token_hash: tokenHash,
+      });
+      if (linkError) {
+        setPending(false);
+        setError("Este enlace ya se usó o venció. Pide uno nuevo en la pantalla de acceso.");
+        return;
+      }
+      setVerified(true);
+    }
     const { error: updateError } = await supabase.auth.updateUser({
       password,
     });

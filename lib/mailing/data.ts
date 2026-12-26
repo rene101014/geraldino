@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { isAdmin } from "@/lib/auth/member";
 
 export type { MailBrand, MailDraft } from "@/lib/mailing/shared";
 export { DRAFT_STATUS_LABELS } from "@/lib/mailing/shared";
@@ -11,7 +12,7 @@ export async function requireAdmin() {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) throw new Error("No autorizado");
+  if (!user || !(await isAdmin())) throw new Error("No autorizado");
   return { supabase, user };
 }
 

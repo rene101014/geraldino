@@ -33,12 +33,13 @@ export async function updateSession(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   const { pathname } = request.nextUrl;
-  const isAdminRoute = pathname.startsWith("/admin");
+  const isPrivateRoute =
+    pathname.startsWith("/admin") || pathname.startsWith("/oficina");
   const isPublicAdminPath = PUBLIC_ADMIN_PATHS.some((path) =>
     pathname.startsWith(path),
   );
 
-  if (isAdminRoute && !isPublicAdminPath && !user) {
+  if (isPrivateRoute && !isPublicAdminPath && !user) {
     const redirectUrl = request.nextUrl.clone();
     redirectUrl.pathname = "/admin/login";
     redirectUrl.searchParams.set("next", pathname);

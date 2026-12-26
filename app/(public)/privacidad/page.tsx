@@ -57,10 +57,12 @@ export default async function PrivacidadPage() {
             conectar su cuenta de Google.
           </p>
           <p>
-            El acceso es de solo lectura. Leemos las fotos de las carpetas
-            que el estudio elige, junto con su nombre, tamaño y dimensiones, y
-            el email de la cuenta conectada. No modificamos ni borramos
-            archivos de Drive, y no usamos esos datos para publicidad ni para
+            Leemos los archivos de las carpetas que el estudio elige, junto
+            con su nombre, tamaño y dimensiones, y el email de la cuenta
+            conectada. La aplicación también crea carpetas para los trabajos
+            del estudio, guarda en ellas el material y los archivos finales, y
+            las comparte con el equipo asignado y con el cliente al entregar.
+            Solo puede modificar los archivos que ella misma crea. No usamos esos datos para publicidad ni para
             entrenar modelos de inteligencia artificial.
           </p>
           <p>

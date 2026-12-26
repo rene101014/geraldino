@@ -1,16 +1,12 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { randomBytes } from "node:crypto";
-import { createClient } from "@/lib/supabase/server";
+import { isAdmin } from "@/lib/auth/member";
 import { buildAuthUrl } from "@/lib/google/oauth";
 
 // Inicia el flujo OAuth de Google. Solo para el admin autenticado.
 export async function GET() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) {
+  if (!(await isAdmin())) {
     return NextResponse.redirect(
       new URL("/admin/login", process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"),
     );
