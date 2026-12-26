@@ -3,20 +3,30 @@ import { Plus } from "lucide-react";
 import { getMember } from "@/lib/auth/member";
 import { createServiceClient } from "@/lib/supabase/service";
 import { Button } from "@/components/ui/button";
-import { StatusBadge } from "@/components/oficina/job-parts";
+import { ClientEditorHome, ClientHome } from "@/components/oficina/client-home";
+import { JobGroup as Group } from "@/components/oficina/job-group";
 import { formatDay, todayRD, type OfficeJob } from "@/lib/oficina/shared";
 
 export default async function OfficePage() {
   const me = await getMember();
+  if (me?.role === "cliente") return <ClientHome me={me} />;
+  if (me?.role === "cliente_editor") return <ClientEditorHome me={me} />;
   if (!me || (me.role !== "camarografo" && me.role !== "editor")) {
     return <p className="text-muted-foreground">Tu espacio todavía no está listo.</p>;
   }
   const camera = me.role === "camarografo";
+  const { data: requests } = camera
+    ? await createServiceClient()
+        .from("office_jobs")
+        .select("*")
+        .eq("status", "solicitado")
+        .order("shoot_date")
+    : { data: null };
   const { data } = await createServiceClient()
     .from("office_jobs")
     .select("*")
     .eq(camera ? "camera_id" : "editor_id", me.user_id)
-    .neq("status", "cancelado")
+    .not("status", "in", "(cancelado,solicitado)")
     .order("shoot_date", { ascending: true });
   const jobs = data ?? [];
 
@@ -58,37 +68,12 @@ export default async function OfficePage() {
           </p>
         ) : null}
       </div>
+      {requests?.length ? <Group title="Solicitudes por confirmar" jobs={requests} /> : null}
       {[...days].map(([day, list]) => (
         <Group key={day} title={day} jobs={list} />
       ))}
       {waiting.length ? <Group title="Esperando material" jobs={waiting} /> : null}
       {done.length ? <Group title="Anteriores" jobs={done} /> : null}
     </div>
-  );
-}
-
-function Group({ title, jobs }: { title: string; jobs: OfficeJob[] }) {
-  return (
-    <section>
-      <h2 className="font-semibold first-letter:uppercase">{title}</h2>
-      <ul className="mt-3 divide-y divide-border rounded-xl border border-border bg-card">
-        {jobs.map((j) => (
-          <li key={j.id}>
-            <Link
-              href={`/oficina/${j.id}`}
-              className="flex items-center justify-between gap-4 px-4 py-4 hover:bg-muted"
-            >
-              <span className="min-w-0">
-                <span className="block truncate font-medium">{j.title}</span>
-                <span className="block truncate text-sm text-muted-foreground">
-                  {[j.client_name, j.shoot_time, j.location].filter(Boolean).join(", ")}
-                </span>
-              </span>
-              <StatusBadge job={j} />
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </section>
   );
 }

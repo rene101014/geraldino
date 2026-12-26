@@ -1,10 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
-import { canUpload, getJobFor, isCamera, isEditor } from "@/lib/oficina/jobs";
+import { canUpload, clientOwners, getJobFor, isCamera, isEditor } from "@/lib/oficina/jobs";
 import { loadJobDetails } from "@/lib/oficina/load";
 import { markFinalsReady, markRawReady } from "@/app/oficina/actions";
 import { ActionForm } from "@/components/oficina/action-form";
+import { AcceptForm } from "@/components/oficina/accept-form";
+import { ClientJob } from "@/components/oficina/client-job";
+import { TargetSelect } from "@/components/oficina/target-select";
 import { FileList, FolderLink, History, JobFacts, Section, StatusBadge } from "@/components/oficina/job-parts";
 import { Uploader } from "@/components/oficina/uploader";
 import { Textarea } from "@/components/ui/textarea";
@@ -13,7 +16,9 @@ export default async function OfficeJobPage({ params }: { params: Promise<{ id: 
   const ctx = await getJobFor((await params).id);
   if (!ctx) notFound();
   const { me, job } = ctx;
+  if (me.role === "cliente" || me.role === "cliente_editor") return <ClientJob me={me} job={job} />;
   const d = await loadJobDetails(job.id);
+  const owners = await clientOwners(job);
   const camera = isCamera(me, job);
   const editor = isEditor(me, job);
 
@@ -29,6 +34,8 @@ export default async function OfficeJobPage({ params }: { params: Promise<{ id: 
         </div>
         <StatusBadge job={job} />
       </div>
+
+      {me.role === "camarografo" && job.status === "solicitado" ? <AcceptForm job={job} /> : null}
 
       <JobFacts job={job} />
 
@@ -52,8 +59,9 @@ export default async function OfficeJobPage({ params }: { params: Promise<{ id: 
           <FileList files={d.raw} empty="" canRemove={camera && canUpload(me, job, "raw")} />
         ) : null}
         {camera && job.status === "programado" ? (
-          <ActionForm action={markRawReady.bind(null, job.id)} submit="Material listo, avisar al editor">
-            <Textarea name="note" rows={2} aria-label="Nota para el editor" placeholder="Nota para el editor (opcional)" />
+          <ActionForm action={markRawReady.bind(null, job.id)} submit="Material listo, enviar">
+            <TargetSelect job={job} team={d.team} owners={owners} />
+            <Textarea name="note" rows={2} aria-label="Nota" placeholder="Nota (opcional)" />
           </ActionForm>
         ) : null}
       </Section>

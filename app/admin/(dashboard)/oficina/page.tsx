@@ -16,7 +16,7 @@ export default async function AdminOfficePage() {
   ]);
   const jobs = unwrap(jobsRes, "los trabajos") ?? [];
   const names = new Map((teamRes.data ?? []).map((m) => [m.user_id, m.name]));
-  const groups = ["en_revision", "en_edicion", "programado", "entregado", "cancelado"]
+  const groups = ["solicitado", "en_revision", "en_edicion", "programado", "en_cliente", "entregado", "cancelado"]
     .map((status) => ({ status, list: jobs.filter((j) => j.status === status) }))
     .filter((g) => g.list.length);
 

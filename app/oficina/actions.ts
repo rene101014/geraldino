@@ -7,6 +7,7 @@ import { getMember, type TeamMember } from "@/lib/auth/member";
 import { folderHasFiles, trashFile } from "@/lib/google/drive-write";
 import {
   canUpload,
+  clientOwners,
   deliverJob,
   ensureJobFolders,
   getJobFor,
@@ -14,14 +15,19 @@ import {
   isEditor,
   logEvent,
   moveJob,
+  myAccounts,
   newToken,
   notifyAdmins,
   notifyCamera,
+  notifyClientEditor,
+  notifyClientRaw,
   notifyEditor,
+  notifyRequest,
+  notifyRequester,
   syncJobAccess,
 } from "@/lib/oficina/jobs";
 import { createAccessLink, mailAccessLink } from "@/lib/oficina/access-link";
-import type { FileKind, OfficeJob } from "@/lib/oficina/shared";
+import { formatDay, todayRD, type FileKind, type OfficeJob } from "@/lib/oficina/shared";
 import { getSiteUrl } from "@/lib/seo/site-url";
 
 export type ActionState = { error?: string; ok?: string; link?: string; jobId?: string };
@@ -51,21 +57,50 @@ export async function markRawReady(id: string, _p: ActionState, fd: FormData): P
   const ctx = await getJobFor(id);
   if (!ctx || !(ctx.me.role === "admin" || isCamera(ctx.me, ctx.job))) return NO;
   const { me, job } = ctx;
+  const note = text(fd, "note").slice(0, 2000);
+
+  // A quién le toca: "cliente", el id de un editor nuestro, o nadie todavía.
+  const target = text(fd, "target");
+  const owners = target === "cliente" ? await clientOwners(job) : [];
+  if (target === "cliente" && !owners.length) {
+    return { error: "Este cliente no tiene usuario en la plataforma." };
+  }
+  if (target && target !== "cliente") {
+    const { data: ed } = await createServiceClient()
+      .from("team_members")
+      .select("user_id")
+      .eq("user_id", target)
+      .eq("role", "editor")
+      .eq("active", true)
+      .maybeSingle();
+    if (!ed) return { error: "Elige a quién enviarle el material." };
+  }
+  let warning: string | null = null;
   try {
     if (!job.raw_folder_id || !(await folderHasFiles(job.raw_folder_id))) {
       return { error: "La carpeta de material está vacía. Sube los archivos primero." };
     }
-    const moved = await moveJob(job, "programado", { status: "en_edicion" });
+    const moved = await moveJob(
+      job,
+      "programado",
+      owners.length
+        ? { status: "en_cliente", client_editor_id: null }
+        : { status: "en_edicion", editor_id: target || null },
+    );
     if (!moved) return { error: "Este trabajo ya se había marcado como listo." };
-    const note = text(fd, "note").slice(0, 2000);
-    await logEvent(id, me.user_id, note ? `Material listo. ${note}` : "Material listo.");
-    await notifyEditor(moved);
+    const what = owners.length ? "Material entregado al cliente." : "Material listo.";
+    await logEvent(id, me.user_id, note ? `${what} ${note}` : what);
+    // Primero el acceso y luego el aviso: al abrir el correo ya pueden entrar.
+    warning = await setupDrive(moved, me.user_id);
+    if (owners.length) await notifyClientRaw(moved, owners, note);
+    else await notifyEditor(moved);
   } catch (e) {
     console.error("[oficina]", e);
     return { error: "No se pudo comprobar la carpeta en Drive. Intenta de nuevo." };
   }
   refresh(id);
-  return { ok: "Listo. El editor ya fue avisado." };
+  if (warning) return { error: `Avisado, pero hay un problema con Drive. ${warning}` };
+  return { ok: owners.length ? "Listo. El cliente ya fue avisado." : "Listo. El aviso ya salió." };
 }
 
 export async function markFinalsReady(id: string, _p: ActionState, fd: FormData): Promise<ActionState> {
@@ -116,6 +151,7 @@ export async function removeFile(id: string, fileId: string): Promise<ActionStat
     .maybeSingle();
   if (!file) return { error: "Ese archivo ya no está." };
   if (!canUpload(ctx.me, ctx.job, file.kind as FileKind)) return NO;
+  if (ctx.me.role === "cliente" && file.uploaded_by !== ctx.me.user_id) return NO;
   try {
     // A la papelera de Drive (recuperable 30 días), no borrado definitivo.
     if (file.drive_file_id) await trashFile(file.drive_file_id);
@@ -199,7 +235,10 @@ async function setupDrive(job: OfficeJob, actorId: string): Promise<string | nul
 
 type JobValues = Extract<Awaited<ReturnType<typeof readJob>>, { values: unknown }>["values"];
 
-async function createJob(values: JobValues, me: TeamMember, fd: FormData): Promise<ActionState> {
+async function createJob(
+  values: JobValues & { status?: string; requested_by?: string },
+  me: TeamMember, fd: FormData,
+): Promise<ActionState> {
   const db = createServiceClient();
   const { data: job, error } = await db
     .from("office_jobs")
@@ -213,9 +252,10 @@ async function createJob(values: JobValues, me: TeamMember, fd: FormData): Promi
       .from("office_files")
       .insert(refs.map((url) => ({ job_id: job.id, kind: "ref", url, name: url, uploaded_by: me.user_id })));
   }
-  await logEvent(job.id, me.user_id, "Trabajo creado.");
+  await logEvent(job.id, me.user_id, job.requested_by ? "Solicitud enviada." : "Trabajo creado.");
   const warning = await setupDrive(job, me.user_id);
-  if (job.camera_id && job.camera_id !== me.user_id) await notifyCamera(job);
+  if (job.requested_by) await notifyRequest(job, me);
+  else if (job.camera_id && job.camera_id !== me.user_id) await notifyCamera(job);
   refresh(job.id);
   return { jobId: job.id, error: warning ?? undefined };
 }
@@ -327,13 +367,117 @@ export async function requestChanges(id: string, _p: ActionState, fd: FormData):
 
 export async function cancelJob(id: string): Promise<ActionState> {
   const ctx = await getJobFor(id);
-  if (!ctx || ctx.me.role !== "admin") return NO;
+  if (!ctx) return NO;
+  // El cliente puede retirar su solicitud mientras nadie la haya confirmado.
+  const withdraw = ctx.me.role === "cliente" && ctx.job.status === "solicitado";
+  if (ctx.me.role !== "admin" && !withdraw) return NO;
   if (ctx.job.status === "entregado") return { error: "Ya se entregó." };
   const moved = await moveJob(ctx.job, ctx.job.status, { status: "cancelado" });
   if (!moved) return { error: "El trabajo cambió. Recarga la página." };
-  await logEvent(id, ctx.me.user_id, "Trabajo cancelado.");
+  await logEvent(id, ctx.me.user_id, withdraw ? "Solicitud retirada por el cliente." : "Trabajo cancelado.");
+  if (!withdraw) {
+    await notifyRequester(moved, "No podremos hacer esta grabación", "Tu solicitud se canceló. Escríbenos para buscar otra fecha.");
+  }
   refresh(id);
   return { ok: "Trabajo cancelado. Sus archivos siguen en Drive." };
+}
+
+// --- Solicitudes y material del cliente -------------------------------------
+
+export async function requestJob(_p: ActionState, fd: FormData): Promise<ActionState> {
+  const me = await getMember();
+  if (me?.role !== "cliente") return NO;
+  const accountId = text(fd, "account_id") || me.account_id;
+  const account = (await myAccounts(me)).find((a) => a.id === accountId);
+  if (!account) return NO;
+  // Solo se leen los campos del pedido; el resto lo pone el servidor.
+  const clean = new FormData();
+  for (const k of ["title", "shoot_date", "shoot_time", "location", "brief", "refs"]) {
+    clean.set(k, text(fd, k).slice(0, 5000));
+  }
+  clean.set("account_id", account.id);
+  if (text(clean, "shoot_date") < todayRD()) return { error: "Elige una fecha de hoy en adelante." };
+  const parsed = await readJob(clean);
+  if ("error" in parsed) return { error: parsed.error };
+  return createJob(
+    { ...parsed.values, status: "solicitado", requested_by: me.user_id, requires_approval: true },
+    me,
+    clean,
+  );
+}
+
+export async function acceptRequest(id: string, _p: ActionState, fd: FormData): Promise<ActionState> {
+  const ctx = await getJobFor(id);
+  if (!ctx || (ctx.me.role !== "admin" && ctx.me.role !== "camarografo")) return NO;
+  const { me, job } = ctx;
+  const cameraId = me.role === "camarografo" ? me.user_id : text(fd, "camera_id");
+  const { data: cam } = cameraId
+    ? await createServiceClient()
+        .from("team_members")
+        .select("user_id")
+        .eq("user_id", cameraId)
+        .eq("role", "camarografo")
+        .eq("active", true)
+        .maybeSingle()
+    : { data: null };
+  if (!cam) return { error: "Elige el camarógrafo." };
+  const date = text(fd, "shoot_date");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { error: "Elige la fecha." };
+
+  const moved = await moveJob(job, "solicitado", {
+    status: "programado",
+    camera_id: cam.user_id,
+    shoot_date: date,
+    shoot_time: orNull(text(fd, "shoot_time").slice(0, 50)),
+  });
+  if (!moved) return { error: "Esta solicitud ya se atendió." };
+  await logEvent(id, me.user_id, "Solicitud confirmada.");
+  const warning = await setupDrive(moved, me.user_id);
+  await notifyRequester(
+    moved,
+    "Grabación confirmada",
+    `Queda para el ${formatDay(moved.shoot_date)}${moved.shoot_time ? `, ${moved.shoot_time}` : ""}.`,
+  );
+  if (cam.user_id !== me.user_id) await notifyCamera(moved);
+  refresh(id);
+  return warning ? { error: warning } : { ok: "Confirmada. El cliente ya fue avisado." };
+}
+
+export async function sendToClientEditor(id: string, _p: ActionState, fd: FormData): Promise<ActionState> {
+  const ctx = await getJobFor(id);
+  if (!ctx || ctx.me.role !== "cliente") return NO;
+  if (ctx.job.status !== "en_cliente") return { error: "Este material ya no está disponible." };
+  const { data: ed } = await createServiceClient()
+    .from("team_members")
+    .select("user_id, name")
+    .eq("user_id", text(fd, "client_editor_id") || ctx.me.user_id)
+    .eq("role", "cliente_editor")
+    .eq("account_id", ctx.me.account_id!)
+    .eq("active", true)
+    .maybeSingle();
+  if (!ed) return { error: "Elige a tu editor." };
+  const moved = await moveJob(ctx.job, "en_cliente", { status: "en_cliente", client_editor_id: ed.user_id });
+  if (!moved) return { error: "Este material ya no está disponible." };
+  await logEvent(id, ctx.me.user_id, `Material enviado a ${ed.name}.`);
+  const warning = await setupDrive(moved, ctx.me.user_id);
+  await notifyClientEditor(moved, ctx.me);
+  refresh(id);
+  return warning ? { error: warning } : { ok: `Enviado. ${ed.name} ya fue avisado por correo.` };
+}
+
+// Deshacer un envío equivocado: vuelve al camarógrafo para elegir destino.
+export async function returnToCamera(id: string): Promise<ActionState> {
+  const ctx = await getJobFor(id);
+  if (!ctx || ctx.me.role !== "admin") return NO;
+  if (ctx.job.status !== "en_cliente" && ctx.job.status !== "en_edicion") {
+    return { error: "Este trabajo no tiene material enviado." };
+  }
+  const moved = await moveJob(ctx.job, ctx.job.status, { status: "programado", client_editor_id: null });
+  if (!moved) return { error: "El trabajo cambió. Recarga la página." };
+  await logEvent(id, ctx.me.user_id, "Envío del material deshecho.");
+  const warning = await setupDrive(moved, ctx.me.user_id);
+  refresh(id);
+  return warning ? { error: warning } : { ok: "Listo. Elige otra vez a quién enviarlo." };
 }
 
 // --- Equipo -----------------------------------------------------------------
@@ -341,11 +485,34 @@ export async function cancelJob(id: string): Promise<ActionState> {
 const memberSchema = z.object({
   name: z.string().min(1, "Escribe el nombre."),
   email: z.string().email("Ese correo no es válido."),
-  role: z.enum(["camarografo", "editor"], { message: "Elige el rol." }),
+  role: z.enum(["camarografo", "editor", "cliente", "cliente_editor"], { message: "Elige el rol." }),
 });
 
+const MAX_CLIENT_USERS = 15;
+
+// René administra a todos; un cliente, solo a los editores de su cuenta (así
+// nadie puede quitarle el acceso al dueño ni sacar un enlace a su nombre).
+async function managed(userId: string): Promise<{ me: TeamMember; target: TeamMember } | null> {
+  const me = await getMember();
+  if (!me || me.user_id === userId || (me.role !== "admin" && me.role !== "cliente")) return null;
+  const { data: target } = await createServiceClient()
+    .from("team_members")
+    .select("*")
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (!target) return null;
+  if (
+    me.role === "cliente" &&
+    (target.role !== "cliente_editor" || target.account_id !== me.account_id)
+  ) {
+    return null;
+  }
+  return { me, target };
+}
+
 export async function addMember(_p: ActionState, fd: FormData): Promise<ActionState> {
-  if (!(await admin())) return NO;
+  const me = await getMember();
+  if (me?.role !== "admin" && me?.role !== "cliente") return NO;
   const parsed = memberSchema.safeParse({
     name: text(fd, "name"),
     email: text(fd, "email").toLowerCase(),
@@ -353,6 +520,19 @@ export async function addMember(_p: ActionState, fd: FormData): Promise<ActionSt
   });
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const db = createServiceClient();
+
+  const isClient = parsed.data.role === "cliente" || parsed.data.role === "cliente_editor";
+  if (me.role === "cliente" && parsed.data.role !== "cliente_editor") return NO;
+  // La cuenta de un cliente sale de su sesión, nunca del formulario.
+  const accountId = !isClient ? null : me.role === "cliente" ? me.account_id : orNull(text(fd, "account_id"));
+  if (isClient && !accountId) return { error: "Elige la cuenta del CRM a la que pertenece." };
+  if (me.role === "cliente") {
+    const { count } = await db
+      .from("team_members")
+      .select("user_id", { count: "exact", head: true })
+      .eq("account_id", me.account_id!);
+    if ((count ?? 0) >= MAX_CLIENT_USERS) return { error: "Llegaste al máximo de usuarios." };
+  }
 
   const { data, error } = await db.auth.admin.createUser({
     email: parsed.data.email,
@@ -364,6 +544,7 @@ export async function addMember(_p: ActionState, fd: FormData): Promise<ActionSt
   const { error: rowError } = await db.from("team_members").insert({
     ...parsed.data,
     user_id: data.user.id,
+    account_id: accountId,
     whatsapp: orNull(text(fd, "whatsapp")),
   });
   if (rowError) {
@@ -372,19 +553,16 @@ export async function addMember(_p: ActionState, fd: FormData): Promise<ActionSt
   }
   const sent = await mailAccessLink(parsed.data, true).catch(() => false);
   revalidatePath("/admin/oficina/equipo");
+  revalidatePath("/oficina/equipo");
   return sent
     ? { ok: `Listo. ${parsed.data.name} recibirá un correo para crear su clave.` }
     : { error: "Se agregó, pero el correo no salió. Usa «Enlace de acceso» y mándaselo." };
 }
 
 export async function memberLink(userId: string): Promise<ActionState> {
-  if (!(await admin())) return NO;
-  const { data: m } = await createServiceClient()
-    .from("team_members")
-    .select("email, active")
-    .eq("user_id", userId)
-    .maybeSingle();
-  if (!m?.active) return { error: "Esa persona no está activa." };
+  const m = (await managed(userId))?.target;
+  if (!m) return NO;
+  if (!m.active) return { error: "Esa persona no está activa." };
   try {
     return { link: `${getSiteUrl()}${await createAccessLink(m.email)}` };
   } catch {
@@ -393,16 +571,20 @@ export async function memberLink(userId: string): Promise<ActionState> {
 }
 
 export async function setMemberActive(userId: string, active: boolean): Promise<ActionState> {
-  const me = await admin();
-  if (!me || me.user_id === userId) return NO;
+  const ctx = await managed(userId);
+  if (!ctx) return NO;
+  const { target } = ctx;
   const db = createServiceClient();
   await db.from("team_members").update({ active }).eq("user_id", userId);
   // Quitar (o devolver) también el acceso a las carpetas de Drive.
-  const { data: jobs } = await db
-    .from("office_jobs")
-    .select("*")
-    .or(`camera_id.eq.${userId},editor_id.eq.${userId}`)
-    .not("raw_folder_id", "is", null);
+  let query = db.from("office_jobs").select("*").not("raw_folder_id", "is", null);
+  query =
+    target.role === "cliente"
+      ? query
+          .eq("status", "en_cliente")
+          .in("account_id", (await myAccounts(target)).map((a) => a.id))
+      : query.or(`camera_id.eq.${userId},editor_id.eq.${userId},client_editor_id.eq.${userId}`);
+  const { data: jobs } = await query;
   let failed = 0;
   for (const job of jobs ?? []) {
     try {
@@ -413,6 +595,7 @@ export async function setMemberActive(userId: string, active: boolean): Promise<
     }
   }
   revalidatePath("/admin/oficina/equipo");
+  revalidatePath("/oficina/equipo");
   return failed
     ? { error: `Guardado, pero falló Drive en ${failed} carpeta(s). Revísalas a mano.` }
     : { ok: active ? "Acceso activado." : "Acceso quitado." };
