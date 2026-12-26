@@ -6,10 +6,10 @@ import { Textarea } from "@/components/ui/textarea";
 import type { TeamMember } from "@/lib/auth/member";
 import type { OfficeJob } from "@/lib/oficina/shared";
 
-const selectClass =
+export const selectClass =
   "h-9 w-full rounded-md border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
-function Field({ id, label, hint, children }: { id: string; label: string; hint?: string; children: React.ReactNode }) {
+export function Field({ id, label, hint, children }: { id: string; label: string; hint?: string; children: React.ReactNode }) {
   return (
     <div className="space-y-1.5">
       <Label htmlFor={id}>{label}</Label>
@@ -38,7 +38,7 @@ export function JobForm({
     <ActionForm
       action={saveJob.bind(null, job?.id ?? null)}
       submit={job ? "Guardar cambios" : "Crear trabajo"}
-      goToJob={!job}
+      goToJob={job ? undefined : "/admin/oficina"}
       className="space-y-5"
     >
       <Field id="title" label="Trabajo">{text("title", { required: true, placeholder: "Reel de apertura" })}</Field>

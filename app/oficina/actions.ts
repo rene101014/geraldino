@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createServiceClient } from "@/lib/supabase/service";
-import { getMember } from "@/lib/auth/member";
+import { getMember, type TeamMember } from "@/lib/auth/member";
 import { folderHasFiles, trashFile } from "@/lib/google/drive-write";
 import {
   canUpload,
@@ -197,6 +197,63 @@ async function setupDrive(job: OfficeJob, actorId: string): Promise<string | nul
   }
 }
 
+type JobValues = Extract<Awaited<ReturnType<typeof readJob>>, { values: unknown }>["values"];
+
+async function createJob(values: JobValues, me: TeamMember, fd: FormData): Promise<ActionState> {
+  const db = createServiceClient();
+  const { data: job, error } = await db
+    .from("office_jobs")
+    .insert({ ...values, delivery_token: newToken() })
+    .select("*")
+    .single();
+  if (error) return { error: "No se pudo crear el trabajo." };
+  const refs = text(fd, "refs").split(/\s+/).filter((u) => /^https?:\/\//i.test(u));
+  if (refs.length) {
+    await db
+      .from("office_files")
+      .insert(refs.map((url) => ({ job_id: job.id, kind: "ref", url, name: url, uploaded_by: me.user_id })));
+  }
+  await logEvent(job.id, me.user_id, "Trabajo creado.");
+  const warning = await setupDrive(job, me.user_id);
+  if (job.camera_id && job.camera_id !== me.user_id) await notifyCamera(job);
+  refresh(job.id);
+  return { jobId: job.id, error: warning ?? undefined };
+}
+
+// Grabación creada por el propio camarógrafo. Lo sensible lo decide el
+// servidor, no el formulario: queda a su nombre, siempre pasa por aprobación y
+// el contacto del cliente sale del CRM.
+export async function createOwnJob(_p: ActionState, fd: FormData): Promise<ActionState> {
+  const me = await getMember();
+  if (me?.role !== "camarografo") return NO;
+  fd.delete("client_email");
+  fd.delete("client_whatsapp");
+  const parsed = await readJob(fd);
+  if ("error" in parsed) return { error: parsed.error };
+
+  const { data: editors } = await createServiceClient()
+    .from("team_members")
+    .select("user_id")
+    .eq("role", "editor")
+    .eq("active", true);
+  const ids = (editors ?? []).map((e) => e.user_id);
+  const chosen = parsed.values.editor_id;
+  if (ids.length > 1 && !(chosen && ids.includes(chosen))) return { error: "Elige el editor." };
+
+  return createJob(
+    {
+      ...parsed.values,
+      camera_id: me.user_id,
+      // Con un solo editor no hay nada que elegir. Sin editor, al marcar el
+      // material como listo se le avisa a René para que asigne uno.
+      editor_id: ids.length > 1 ? chosen : (ids[0] ?? null),
+      requires_approval: true,
+    },
+    me,
+    fd,
+  );
+}
+
 export async function saveJob(id: string | null, _p: ActionState, fd: FormData): Promise<ActionState> {
   const me = await admin();
   if (!me) return NO;
@@ -204,25 +261,7 @@ export async function saveJob(id: string | null, _p: ActionState, fd: FormData):
   if ("error" in parsed) return { error: parsed.error };
   const db = createServiceClient();
 
-  if (!id) {
-    const { data: job, error } = await db
-      .from("office_jobs")
-      .insert({ ...parsed.values, delivery_token: newToken() })
-      .select("*")
-      .single();
-    if (error) return { error: "No se pudo crear el trabajo." };
-    const refs = text(fd, "refs").split(/\s+/).filter((u) => /^https?:\/\//i.test(u));
-    if (refs.length) {
-      await db
-        .from("office_files")
-        .insert(refs.map((url) => ({ job_id: job.id, kind: "ref", url, name: url, uploaded_by: me.user_id })));
-    }
-    await logEvent(job.id, me.user_id, "Trabajo creado.");
-    const warning = await setupDrive(job, me.user_id);
-    if (job.camera_id) await notifyCamera(job);
-    refresh(job.id);
-    return { jobId: job.id, error: warning ?? undefined };
-  }
+  if (!id) return createJob(parsed.values, me, fd);
 
   const { data: before } = await db.from("office_jobs").select("*").eq("id", id).maybeSingle();
   if (!before) return { error: "Ese trabajo ya no existe." };

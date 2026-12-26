@@ -1,6 +1,8 @@
 import Link from "next/link";
+import { Plus } from "lucide-react";
 import { getMember } from "@/lib/auth/member";
 import { createServiceClient } from "@/lib/supabase/service";
+import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/oficina/job-parts";
 import { formatDay, todayRD, type OfficeJob } from "@/lib/oficina/shared";
 
@@ -38,12 +40,21 @@ export default async function OfficePage() {
   return (
     <div className="space-y-10">
       <div>
-        <h1 className="font-heading text-2xl font-semibold tracking-tight">
-          {camera ? "Tus grabaciones" : "Para editar"}
-        </h1>
+        <div className="flex items-center justify-between gap-4">
+          <h1 className="font-heading text-2xl font-semibold tracking-tight">
+            {camera ? "Tus grabaciones" : "Para editar"}
+          </h1>
+          {camera ? (
+            <Button asChild>
+              <Link href="/oficina/nuevo"><Plus className="size-4" aria-hidden /> Nueva grabación</Link>
+            </Button>
+          ) : null}
+        </div>
         {!mine.length ? (
           <p className="mt-3 text-muted-foreground">
-            No tienes nada pendiente. Te llegará un correo cuando haya un trabajo.
+            {camera
+              ? "No tienes nada pendiente. Para subir material, crea una grabación."
+              : "No tienes nada pendiente. Te llegará un correo cuando haya un trabajo."}
           </p>
         ) : null}
       </div>
