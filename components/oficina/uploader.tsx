@@ -48,7 +48,9 @@ async function sendToDrive(file: File, url: string, onProgress: (pct: number) =>
         if (offset > start) retries = 0;
         continue;
       }
-      if (res.status < 500 && res.status !== 429) {
+      // Un 4xx al mandar bytes puede ser solo una posición vieja (Chrome repite
+      // la petición por su cuenta tras un corte): se consulta antes de rendirse.
+      if (check && res.status < 500 && res.status !== 429) {
         throw Object.assign(new Error("Google rechazó el archivo. Vuelve a subirlo."), { fatal: true });
       }
       throw new Error("Google no respondió");

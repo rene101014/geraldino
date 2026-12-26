@@ -1,6 +1,6 @@
 "use client";
 
-import { startTransition, useActionState, useState, useTransition } from "react";
+import { startTransition, useActionState, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import type { ActionState } from "@/app/oficina/actions";
@@ -29,9 +29,11 @@ export function ActionForm({
   goToJob?: boolean;
 }) {
   const router = useRouter();
+  const formRef = useRef<HTMLFormElement>(null);
   const [state, run, pending] = useActionState(async (prev: ActionState, fd: FormData) => {
     const next = await action(prev, fd);
     if (goToJob && next.jobId) router.push(`/admin/oficina/${next.jobId}`);
+    if (next.ok) formRef.current?.reset();
     return next;
   }, {});
   return (
@@ -40,7 +42,9 @@ export function ActionForm({
       className={className}
       onSubmit={(e) => {
         e.preventDefault();
-        const fd = new FormData(e.currentTarget);
+        const form = e.currentTarget;
+        formRef.current = form;
+        const fd = new FormData(form);
         startTransition(() => run(fd));
       }}
     >
