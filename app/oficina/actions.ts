@@ -27,10 +27,17 @@ import {
   syncJobAccess,
 } from "@/lib/oficina/jobs";
 import { createAccessLink, mailAccessLink } from "@/lib/oficina/access-link";
-import { formatDay, todayRD, type FileKind, type OfficeJob } from "@/lib/oficina/shared";
+import { NO_PERMISSION, formatDay, todayRD, type FileKind, type OfficeJob } from "@/lib/oficina/shared";
 import { getSiteUrl } from "@/lib/seo/site-url";
 
-export type ActionState = { error?: string; ok?: string; link?: string; jobId?: string };
+// saved: la acción sí se hizo aunque `error` traiga una advertencia (p. ej. Drive).
+export type ActionState = {
+  error?: string;
+  ok?: string;
+  link?: string;
+  jobId?: string;
+  saved?: boolean;
+};
 
 const text = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
 const orNull = (v: string) => v || null;
@@ -49,7 +56,7 @@ async function admin() {
   return me?.role === "admin" ? me : null;
 }
 
-const NO = { error: "No tienes permiso para hacer esto." };
+const NO = { error: NO_PERMISSION };
 
 // --- Camarógrafo y editor ---------------------------------------------------
 
@@ -99,7 +106,7 @@ export async function markRawReady(id: string, _p: ActionState, fd: FormData): P
     return { error: "No se pudo comprobar la carpeta en Drive. Intenta de nuevo." };
   }
   refresh(id);
-  if (warning) return { error: `Avisado, pero hay un problema con Drive. ${warning}` };
+  if (warning) return { error: `Avisado, pero hay un problema con Drive. ${warning}`, saved: true };
   return { ok: owners.length ? "Listo. El cliente ya fue avisado." : "Listo. El aviso ya salió." };
 }
 
@@ -320,7 +327,7 @@ export async function saveJob(id: string | null, _p: ActionState, fd: FormData):
     await notifyEditor(job);
   }
   refresh(id);
-  return warning ? { error: warning } : { ok: "Cambios guardados." };
+  return warning ? { error: warning, saved: true } : { ok: "Cambios guardados." };
 }
 
 export async function addReference(id: string, _p: ActionState, fd: FormData): Promise<ActionState> {
@@ -440,7 +447,7 @@ export async function acceptRequest(id: string, _p: ActionState, fd: FormData): 
   );
   if (cam.user_id !== me.user_id) await notifyCamera(moved);
   refresh(id);
-  return warning ? { error: warning } : { ok: "Confirmada. El cliente ya fue avisado." };
+  return warning ? { error: warning, saved: true } : { ok: "Confirmada. El cliente ya fue avisado." };
 }
 
 export async function sendToClientEditor(id: string, _p: ActionState, fd: FormData): Promise<ActionState> {
@@ -462,7 +469,7 @@ export async function sendToClientEditor(id: string, _p: ActionState, fd: FormDa
   const warning = await setupDrive(moved, ctx.me.user_id);
   await notifyClientEditor(moved, ctx.me);
   refresh(id);
-  return warning ? { error: warning } : { ok: `Enviado. ${ed.name} ya fue avisado por correo.` };
+  return warning ? { error: warning, saved: true } : { ok: `Enviado. ${ed.name} ya fue avisado por correo.` };
 }
 
 // Deshacer un envío equivocado: vuelve al camarógrafo para elegir destino.
@@ -477,7 +484,7 @@ export async function returnToCamera(id: string): Promise<ActionState> {
   await logEvent(id, ctx.me.user_id, "Envío del material deshecho.");
   const warning = await setupDrive(moved, ctx.me.user_id);
   refresh(id);
-  return warning ? { error: warning } : { ok: "Listo. Elige otra vez a quién enviarlo." };
+  return warning ? { error: warning, saved: true } : { ok: "Listo. Elige otra vez a quién enviarlo." };
 }
 
 // --- Equipo -----------------------------------------------------------------

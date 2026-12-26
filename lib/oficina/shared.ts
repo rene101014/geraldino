@@ -25,6 +25,8 @@ export const ROLE_LABELS: Record<string, string> = {
   cliente_editor: "Editor del cliente",
 };
 
+export const NO_PERMISSION = "No tienes permiso para hacer esto.";
+
 // Fecha de hoy (AAAA-MM-DD) en República Dominicana, no en UTC.
 export function todayRD(): string {
   return new Intl.DateTimeFormat("en-CA", {

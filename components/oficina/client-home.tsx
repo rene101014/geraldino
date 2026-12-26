@@ -2,19 +2,11 @@ import Link from "next/link";
 import { CalendarPlus, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { JobGroup } from "@/components/oficina/job-group";
-import { createServiceClient } from "@/lib/supabase/service";
-import { myAccounts } from "@/lib/oficina/jobs";
+import { listJobs } from "@/lib/oficina/load";
 import type { TeamMember } from "@/lib/auth/member";
 
 export async function ClientHome({ me }: { me: TeamMember }) {
-  const accounts = await myAccounts(me);
-  const { data } = await createServiceClient()
-    .from("office_jobs")
-    .select("*")
-    .in("account_id", accounts.map((a) => a.id))
-    .order("shoot_date", { ascending: false })
-    .limit(200);
-  const jobs = data ?? [];
+  const jobs = await listJobs(me);
   const groups = [
     { title: "Material listo para ti", list: jobs.filter((j) => j.status === "en_cliente") },
     { title: "Solicitudes por confirmar", list: jobs.filter((j) => j.status === "solicitado").reverse() },
@@ -44,17 +36,12 @@ export async function ClientHome({ me }: { me: TeamMember }) {
 }
 
 export async function ClientEditorHome({ me }: { me: TeamMember }) {
-  const { data } = await createServiceClient()
-    .from("office_jobs")
-    .select("*")
-    .eq("client_editor_id", me.user_id)
-    .eq("status", "en_cliente")
-    .order("shoot_date", { ascending: false });
+  const jobs = await listJobs(me);
   return (
     <div className="space-y-8">
       <h1 className="font-heading text-2xl font-semibold tracking-tight">Material para editar</h1>
-      {data?.length ? (
-        <JobGroup title="Para descargar" jobs={data} showDate />
+      {jobs.length ? (
+        <JobGroup title="Para descargar" jobs={jobs} showDate />
       ) : (
         <p className="text-muted-foreground">Nada por ahora. Te llegará un correo cuando te envíen material.</p>
       )}

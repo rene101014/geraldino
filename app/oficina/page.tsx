@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { getMember } from "@/lib/auth/member";
-import { createServiceClient } from "@/lib/supabase/service";
+import { listJobs } from "@/lib/oficina/load";
 import { Button } from "@/components/ui/button";
 import { ClientEditorHome, ClientHome } from "@/components/oficina/client-home";
 import { JobGroup as Group } from "@/components/oficina/job-group";
@@ -15,20 +15,9 @@ export default async function OfficePage() {
     return <p className="text-muted-foreground">Tu espacio todavía no está listo.</p>;
   }
   const camera = me.role === "camarografo";
-  const { data: requests } = camera
-    ? await createServiceClient()
-        .from("office_jobs")
-        .select("*")
-        .eq("status", "solicitado")
-        .order("shoot_date")
-    : { data: null };
-  const { data } = await createServiceClient()
-    .from("office_jobs")
-    .select("*")
-    .eq(camera ? "camera_id" : "editor_id", me.user_id)
-    .not("status", "in", "(cancelado,solicitado)")
-    .order("shoot_date", { ascending: true });
-  const jobs = data ?? [];
+  const all = await listJobs(me);
+  const requests = all.filter((j) => j.status === "solicitado");
+  const jobs = all.filter((j) => j.status !== "solicitado");
 
   const mine = jobs.filter((j) => j.status === (camera ? "programado" : "en_edicion"));
   // Al editor le urge la fecha de entrega, no la de grabación.
@@ -68,7 +57,7 @@ export default async function OfficePage() {
           </p>
         ) : null}
       </div>
-      {requests?.length ? <Group title="Solicitudes por confirmar" jobs={requests} /> : null}
+      {requests.length ? <Group title="Solicitudes por confirmar" jobs={requests} /> : null}
       {[...days].map(([day, list]) => (
         <Group key={day} title={day} jobs={list} />
       ))}
