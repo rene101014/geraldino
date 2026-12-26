@@ -19,20 +19,21 @@ export function ActionForm({
   children,
   className = "space-y-3",
   variant,
-  goToJob = false,
+  goToJob,
 }: {
   action: (prev: ActionState, fd: FormData) => Promise<ActionState>;
   submit: string;
   children?: React.ReactNode;
   className?: string;
   variant?: Variant;
-  goToJob?: boolean;
+  /** Al crear, abre el trabajo nuevo bajo esta ruta. */
+  goToJob?: "/admin/oficina" | "/oficina";
 }) {
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
   const [state, run, pending] = useActionState(async (prev: ActionState, fd: FormData) => {
     const next = await action(prev, fd);
-    if (goToJob && next.jobId) router.push(`/admin/oficina/${next.jobId}`);
+    if (goToJob && next.jobId) router.push(`${goToJob}/${next.jobId}`);
     if (next.ok) formRef.current?.reset();
     return next;
   }, {});
