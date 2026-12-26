@@ -63,6 +63,9 @@ export async function SiteFooter({ brandName }: { brandName: string }) {
             <Link href="/contacto" className="hover:text-foreground">
               Contacto
             </Link>
+            <Link href="/privacidad" className="hover:text-foreground">
+              Privacidad
+            </Link>
           </nav>
         </div>
       </div>

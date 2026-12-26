@@ -103,7 +103,7 @@ export async function exchangeCodeAndStore(
   const expiry = new Date(Date.now() + tokens.expires_in * 1000).toISOString();
 
   const supabase = db(client);
-  await supabase.from("google_tokens").upsert(
+  const { error } = await supabase.from("google_tokens").upsert(
     {
       singleton: true,
       access_token: tokens.access_token,
@@ -115,6 +115,10 @@ export async function exchangeCodeAndStore(
     },
     { onConflict: "singleton" },
   );
+  // Sin esto el panel diría "conectado" aunque el token no se haya guardado.
+  if (error) {
+    throw new Error(`No se pudo guardar la conexión con Google: ${error.message}`);
+  }
 }
 
 async function fetchEmail(accessToken: string): Promise<string | null> {
