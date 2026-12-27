@@ -5,10 +5,14 @@ import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 
 const TABS = [
+  ["/finanzas/facturas", "Facturas"],
+  ["/finanzas/cobros", "Por cobrar"],
   ["/finanzas/clientes", "Clientes"],
   ["/finanzas/servicios", "Servicios y precios"],
   ["/finanzas/cotizaciones", "Cotizaciones"],
+  ["/finanzas/diario", "Diario"],
   ["/finanzas/cuentas", "Cuentas contables"],
+  ["/finanzas/empresa", "Nuestra empresa"],
 ] as const;
 
 export function FinanceNav() {

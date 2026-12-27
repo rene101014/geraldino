@@ -517,6 +517,359 @@ export type Database = {
           }
         ]
       }
+      company_settings: {
+        Row: {
+          id: boolean
+          legal_name: string
+          rnc: string
+          address: string
+          phone: string
+          email: string
+          payment_info: string
+          updated_at: string
+        }
+        Insert: {
+          id?: boolean
+          legal_name?: string
+          rnc?: string
+          address?: string
+          phone?: string
+          email?: string
+          payment_info?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: boolean
+          legal_name?: string
+          rnc?: string
+          address?: string
+          phone?: string
+          email?: string
+          payment_info?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      invoices: {
+        Row: {
+          id: string
+          number: string | null
+          status: string
+          ecf_type: string
+          ncf: string | null
+          ncf_expires: string | null
+          account_id: string | null
+          quote_id: string | null
+          client_name: string | null
+          client_tax_id: string | null
+          client_address: string | null
+          currency: string
+          exchange_rate: number
+          issue_date: string
+          credit_days: number
+          due_date: string | null
+          subtotal: number
+          discount: number
+          tax_amount: number
+          total: number
+          balance: number
+          balance_dop: number
+          notes: string | null
+          modifies_id: string | null
+          reason: string | null
+          token: string
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          number?: string | null
+          status?: string
+          ecf_type: string
+          ncf?: string | null
+          ncf_expires?: string | null
+          account_id?: string | null
+          quote_id?: string | null
+          client_name?: string | null
+          client_tax_id?: string | null
+          client_address?: string | null
+          currency: string
+          exchange_rate?: number
+          issue_date: string
+          credit_days?: number
+          due_date?: string | null
+          subtotal?: number
+          discount?: number
+          tax_amount?: number
+          total?: number
+          balance?: number
+          balance_dop?: number
+          notes?: string | null
+          modifies_id?: string | null
+          reason?: string | null
+          token?: string
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          number?: string | null
+          status?: string
+          ecf_type?: string
+          ncf?: string | null
+          ncf_expires?: string | null
+          account_id?: string | null
+          quote_id?: string | null
+          client_name?: string | null
+          client_tax_id?: string | null
+          client_address?: string | null
+          currency?: string
+          exchange_rate?: number
+          issue_date?: string
+          credit_days?: number
+          due_date?: string | null
+          subtotal?: number
+          discount?: number
+          tax_amount?: number
+          total?: number
+          balance?: number
+          balance_dop?: number
+          notes?: string | null
+          modifies_id?: string | null
+          reason?: string | null
+          token?: string
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "invoices_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "crm_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "invoices_quote_id_fkey"
+            columns: ["quote_id"]
+            isOneToOne: false
+            referencedRelation: "crm_quotes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "invoices_modifies_id_fkey"
+            columns: ["modifies_id"]
+            isOneToOne: false
+            referencedRelation: "invoices"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
+      invoice_lines: {
+        Row: {
+          id: string
+          invoice_id: string
+          position: number
+          service_id: string | null
+          ledger_account_id: string
+          description: string
+          quantity: number
+          unit_price: number
+          taxable: boolean
+          line_total: number
+        }
+        Insert: {
+          id?: string
+          invoice_id: string
+          position: number
+          service_id?: string | null
+          ledger_account_id: string
+          description: string
+          quantity: number
+          unit_price: number
+          taxable: boolean
+          line_total: number
+        }
+        Update: {
+          id?: string
+          invoice_id?: string
+          position?: number
+          service_id?: string | null
+          ledger_account_id?: string
+          description?: string
+          quantity?: number
+          unit_price?: number
+          taxable?: boolean
+          line_total?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "invoice_lines_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "invoices"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "invoice_lines_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "billing_services"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "invoice_lines_ledger_account_id_fkey"
+            columns: ["ledger_account_id"]
+            isOneToOne: false
+            referencedRelation: "ledger_accounts"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
+      invoice_payments: {
+        Row: {
+          id: string
+          invoice_id: string
+          paid_on: string
+          amount: number
+          withheld_isr: number
+          withheld_itbis: number
+          exchange_rate: number
+          applied_dop: number
+          deposit_account_id: string
+          reference: string | null
+          voided_at: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          invoice_id: string
+          paid_on: string
+          amount: number
+          withheld_isr?: number
+          withheld_itbis?: number
+          exchange_rate: number
+          applied_dop: number
+          deposit_account_id: string
+          reference?: string | null
+          voided_at?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          invoice_id?: string
+          paid_on?: string
+          amount?: number
+          withheld_isr?: number
+          withheld_itbis?: number
+          exchange_rate?: number
+          applied_dop?: number
+          deposit_account_id?: string
+          reference?: string | null
+          voided_at?: string | null
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "invoice_payments_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "invoices"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "invoice_payments_deposit_account_id_fkey"
+            columns: ["deposit_account_id"]
+            isOneToOne: false
+            referencedRelation: "ledger_accounts"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
+      journal_entries: {
+        Row: {
+          id: string
+          entry_date: string
+          memo: string
+          invoice_id: string | null
+          payment_id: string | null
+          created_by: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          entry_date: string
+          memo: string
+          invoice_id?: string | null
+          payment_id?: string | null
+          created_by?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          entry_date?: string
+          memo?: string
+          invoice_id?: string | null
+          payment_id?: string | null
+          created_by?: string | null
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "journal_entries_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "invoices"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "journal_entries_payment_id_fkey"
+            columns: ["payment_id"]
+            isOneToOne: false
+            referencedRelation: "invoice_payments"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
+      journal_lines: {
+        Row: {
+          id: number
+          entry_id: string
+          ledger_account_id: string
+          debit: number
+          credit: number
+        }
+        Insert: {
+          id?: number
+          entry_id: string
+          ledger_account_id: string
+          debit?: number
+          credit?: number
+        }
+        Update: {
+          id?: number
+          entry_id?: string
+          ledger_account_id?: string
+          debit?: number
+          credit?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "journal_lines_entry_id_fkey"
+            columns: ["entry_id"]
+            isOneToOne: false
+            referencedRelation: "journal_entries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "journal_lines_ledger_account_id_fkey"
+            columns: ["ledger_account_id"]
+            isOneToOne: false
+            referencedRelation: "ledger_accounts"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
       crm_projects: {
         Row: {
           account_id: string
@@ -1284,7 +1637,12 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      save_invoice: { Args: { p_id: string | null; p: Json }; Returns: string }
+      issue_invoice: { Args: { p_id: string }; Returns: undefined }
+      credit_invoice: { Args: { p_invoice: string; p_net: number | null; p_reason: string }; Returns: string }
+      add_invoice_payment: { Args: { p_invoice: string; p: Json }; Returns: undefined }
+      void_invoice_payment: { Args: { p_id: string }; Returns: undefined }
+      set_invoice_ncf: { Args: { p_id: string; p_ncf: string; p_expires: string | null }; Returns: undefined }
     }
     Enums: {
       [_ in never]: never
