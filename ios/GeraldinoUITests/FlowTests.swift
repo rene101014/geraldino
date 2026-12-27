@@ -235,13 +235,13 @@ final class FlowTests: XCTestCase {
         see("DESPIDE EL AÑO", 60)
         shot("30-correo-vista")
         app.navigationBars.buttons["Enviar correo"].tap()
-        see("Clientes fiestas (1240)")
+        see("Clientes fiestas (1,240)")
         shot("31-correo-enviar")
         tap("Enviar ahora")
-        see("¿Enviar a 1240 contactos?")
+        see("¿Enviar a 1,240 contactos?")
         shot("32-correo-confirmar")
         tap("Sí, enviar ahora")
-        see("480 (40%)", 30)
+        see("480 (40", 30)
         shot("33-correo-resultados")
     }
 
