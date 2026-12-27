@@ -6,11 +6,16 @@ import {
   clientSchema,
   companySchema,
   draftSchema,
+  expensePaymentSchema,
+  expenseSchema,
   ledgerSchema,
   paymentSchema,
   price,
   serviceSchema,
+  supplierSchema,
   type Draft,
+  type ExpenseDraft,
+  type ExpensePaymentDraft,
 } from "@/lib/finanzas/validation";
 import { createClient } from "@/lib/supabase/server";
 
@@ -195,4 +200,88 @@ export async function saveCompany(fd: FormData): Promise<SaveState> {
   const { data, error } = await (await createClient())
     .from("company_settings").update(parsed.data).eq("id", true).select("id");
   return error || !data?.length ? FAILED : saved("Datos guardados");
+}
+
+// ---------------------------------------------------------------------------
+// Suplidores y gastos (20261227230000_cuentas_por_pagar.sql)
+// ---------------------------------------------------------------------------
+
+export async function saveSupplier(id: string | null, fd: FormData): Promise<SaveState> {
+  if (!(await isFinance())) return NO;
+  const fields = ["name", "kind", "tax_id", "phone", "email", "address", "bank_info", "credit_days", "ledger_account_id"];
+  const parsed = supplierSchema.safeParse({
+    ...Object.fromEntries(fields.map((f) => [f, text(fd, f)])),
+    active: !id || fd.has("active"),
+  });
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  const table = (await createClient()).from("suppliers");
+  const { data, error } = await (id ? table.update(parsed.data).eq("id", id) : table.insert(parsed.data))
+    .select("id")
+    .maybeSingle();
+  if (error?.code === "23505") return { error: "Ya hay un suplidor con ese RNC o cédula." };
+  if (error || !data) return FAILED;
+  return saved(id ? "Suplidor guardado" : "Suplidor agregado", data.id);
+}
+
+export async function addExpense(draft: ExpenseDraft, payment: ExpensePaymentDraft | null): Promise<SaveState> {
+  if (!(await isFinance())) return NO;
+  const parsed = expenseSchema.safeParse(draft);
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  const paid = payment && expensePaymentSchema.safeParse(payment);
+  if (paid && !paid.success) return { error: paid.error.issues[0].message };
+  const { data, error } = await (await createClient()).rpc("add_expense", { p: parsed.data, p_payment: paid?.data ?? null });
+  return error ? explain(error) : saved("Gasto registrado", data);
+}
+
+export async function payExpense(id: string, payment: ExpensePaymentDraft): Promise<SaveState> {
+  if (!(await isFinance())) return NO;
+  const parsed = expensePaymentSchema.safeParse(payment);
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  const { error } = await (await createClient()).rpc("pay_expense", { p_expense: id, p: parsed.data });
+  return error ? explain(error) : saved("Pago registrado");
+}
+
+export async function creditExpense(id: string, fd: FormData): Promise<SaveState> {
+  if (!(await isFinance())) return NO;
+  const net = price.safeParse(text(fd, "net"));
+  const tax = price.safeParse(text(fd, "tax"));
+  if (!net.success || !tax.success || !net.data) return { error: "Revisa los montos: solo números." };
+  const day = text(fd, "issue_date");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return { error: "Revisa la fecha." };
+  const { error } = await (await createClient()).rpc("credit_expense", {
+    p_expense: id,
+    p_ncf: text(fd, "ncf"),
+    p_date: day,
+    p_net: net.data,
+    p_tax: tax.data ?? 0,
+  });
+  return error ? explain(error) : saved("Nota de crédito registrada");
+}
+
+export async function voidExpensePayment(id: string): Promise<SaveState> {
+  if (!(await isFinance())) return NO;
+  const { error } = await (await createClient()).rpc("void_expense_payment", { p_id: id });
+  return error ? explain(error) : saved("Pago anulado");
+}
+
+export async function voidExpense(id: string): Promise<SaveState> {
+  if (!(await isFinance())) return NO;
+  const { error } = await (await createClient()).rpc("void_expense", { p_id: id });
+  return error ? explain(error) : saved("Gasto anulado");
+}
+
+export async function addMovement(fd: FormData): Promise<SaveState> {
+  if (!(await isFinance())) return NO;
+  const amount = price.safeParse(text(fd, "amount"));
+  if (!amount.success || !amount.data) return { error: "Escribe el monto." };
+  const day = text(fd, "date");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return { error: "Revisa la fecha." };
+  const { error } = await (await createClient()).rpc("add_movement", {
+    p_date: day,
+    p_from: text(fd, "from"),
+    p_to: text(fd, "to"),
+    p_amount: amount.data,
+    p_memo: text(fd, "memo").slice(0, 200),
+  });
+  return error ? explain(error) : saved("Movimiento anotado");
 }

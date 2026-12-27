@@ -550,6 +550,240 @@ export type Database = {
         }
         Relationships: []
       }
+      suppliers: {
+        Row: {
+          id: string
+          name: string
+          kind: string
+          tax_id: string | null
+          phone: string | null
+          email: string | null
+          address: string | null
+          bank_info: string | null
+          credit_days: number
+          ledger_account_id: string | null
+          active: boolean
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          name: string
+          kind: string
+          tax_id?: string | null
+          phone?: string | null
+          email?: string | null
+          address?: string | null
+          bank_info?: string | null
+          credit_days?: number
+          ledger_account_id?: string | null
+          active?: boolean
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          name?: string
+          kind?: string
+          tax_id?: string | null
+          phone?: string | null
+          email?: string | null
+          address?: string | null
+          bank_info?: string | null
+          credit_days?: number
+          ledger_account_id?: string | null
+          active?: boolean
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "suppliers_ledger_account_id_fkey"
+            columns: ["ledger_account_id"]
+            isOneToOne: false
+            referencedRelation: "ledger_accounts"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
+      expenses: {
+        Row: {
+          id: string
+          number: string
+          supplier_id: string
+          supplier_name: string
+          supplier_tax_id: string | null
+          description: string
+          ncf: string | null
+          dgii_type: string
+          ledger_account_id: string
+          issue_date: string
+          due_date: string
+          currency: string
+          exchange_rate: number
+          services_amount: number
+          goods_amount: number
+          tax_amount: number
+          tax_creditable: boolean
+          selective_tax: number
+          other_taxes: number
+          tip: number
+          total: number
+          balance: number
+          balance_dop: number
+          modifies_id: string | null
+          voided_at: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          number: string
+          supplier_id: string
+          supplier_name: string
+          supplier_tax_id?: string | null
+          description: string
+          ncf?: string | null
+          dgii_type: string
+          ledger_account_id: string
+          issue_date: string
+          due_date: string
+          currency: string
+          exchange_rate: number
+          services_amount: number
+          goods_amount: number
+          tax_amount: number
+          tax_creditable: boolean
+          selective_tax?: number
+          other_taxes?: number
+          tip?: number
+          total: number
+          balance: number
+          balance_dop: number
+          modifies_id?: string | null
+          voided_at?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          number?: string
+          supplier_id?: string
+          supplier_name?: string
+          supplier_tax_id?: string | null
+          description?: string
+          ncf?: string | null
+          dgii_type?: string
+          ledger_account_id?: string
+          issue_date?: string
+          due_date?: string
+          currency?: string
+          exchange_rate?: number
+          services_amount?: number
+          goods_amount?: number
+          tax_amount?: number
+          tax_creditable?: boolean
+          selective_tax?: number
+          other_taxes?: number
+          tip?: number
+          total?: number
+          balance?: number
+          balance_dop?: number
+          modifies_id?: string | null
+          voided_at?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "expenses_supplier_id_fkey"
+            columns: ["supplier_id"]
+            isOneToOne: false
+            referencedRelation: "suppliers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "expenses_ledger_account_id_fkey"
+            columns: ["ledger_account_id"]
+            isOneToOne: false
+            referencedRelation: "ledger_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "expenses_modifies_id_fkey"
+            columns: ["modifies_id"]
+            isOneToOne: false
+            referencedRelation: "expenses"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
+      expense_payments: {
+        Row: {
+          id: string
+          expense_id: string
+          paid_on: string
+          amount: number
+          withheld_isr: number
+          withheld_itbis: number
+          isr_type: string | null
+          method: string
+          exchange_rate: number
+          applied_dop: number
+          source_account_id: string
+          reference: string | null
+          voided_at: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          expense_id: string
+          paid_on: string
+          amount: number
+          withheld_isr?: number
+          withheld_itbis?: number
+          isr_type?: string | null
+          method: string
+          exchange_rate: number
+          applied_dop: number
+          source_account_id: string
+          reference?: string | null
+          voided_at?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          expense_id?: string
+          paid_on?: string
+          amount?: number
+          withheld_isr?: number
+          withheld_itbis?: number
+          isr_type?: string | null
+          method?: string
+          exchange_rate?: number
+          applied_dop?: number
+          source_account_id?: string
+          reference?: string | null
+          voided_at?: string | null
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "expense_payments_expense_id_fkey"
+            columns: ["expense_id"]
+            isOneToOne: false
+            referencedRelation: "expenses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "expense_payments_source_account_id_fkey"
+            columns: ["source_account_id"]
+            isOneToOne: false
+            referencedRelation: "ledger_accounts"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
       invoices: {
         Row: {
           id: string
@@ -793,6 +1027,8 @@ export type Database = {
           memo: string
           invoice_id: string | null
           payment_id: string | null
+          expense_id: string | null
+          expense_payment_id: string | null
           created_by: string | null
           created_at: string
         }
@@ -802,6 +1038,8 @@ export type Database = {
           memo: string
           invoice_id?: string | null
           payment_id?: string | null
+          expense_id?: string | null
+          expense_payment_id?: string | null
           created_by?: string | null
           created_at?: string
         }
@@ -811,6 +1049,8 @@ export type Database = {
           memo?: string
           invoice_id?: string | null
           payment_id?: string | null
+          expense_id?: string | null
+          expense_payment_id?: string | null
           created_by?: string | null
           created_at?: string
         }
@@ -1637,6 +1877,12 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      add_expense: { Args: { p: Json; p_payment: Json | null }; Returns: string }
+      pay_expense: { Args: { p_expense: string; p: Json }; Returns: undefined }
+      credit_expense: { Args: { p_expense: string; p_ncf: string; p_date: string; p_net: number; p_tax: number }; Returns: string }
+      void_expense_payment: { Args: { p_id: string }; Returns: undefined }
+      void_expense: { Args: { p_id: string }; Returns: undefined }
+      add_movement: { Args: { p_date: string; p_from: string; p_to: string; p_amount: number; p_memo: string }; Returns: undefined }
       save_invoice: { Args: { p_id: string | null; p: Json }; Returns: string }
       issue_invoice: { Args: { p_id: string }; Returns: undefined }
       credit_invoice: { Args: { p_invoice: string; p_net: number | null; p_reason: string }; Returns: string }

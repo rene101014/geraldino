@@ -1,3 +1,7 @@
+import { addMovement } from "@/app/finanzas/actions";
+import { SaveForm } from "@/components/finanzas/save-form";
+import { Field, selectClass } from "@/components/oficina/job-form";
+import { Section } from "@/components/oficina/job-parts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatMoney } from "@/lib/data/crm";
@@ -17,7 +21,7 @@ export default async function JournalPage({ searchParams }: { searchParams: Prom
   const db = await createClient();
   const [entriesRes, accountsRes] = await Promise.all([
     db.from("journal_entries").select("*").gte("entry_date", `${month}-01`).lt("entry_date", next).order("entry_date", { ascending: false }).order("created_at", { ascending: false }).limit(PAGE),
-    db.from("ledger_accounts").select("id, code, name"),
+    db.from("ledger_accounts").select("id, code, name, active").order("code"),
   ]);
   const entries = unwrap(entriesRes, "el diario") ?? [];
   const accounts = new Map((unwrap(accountsRes, "las cuentas") ?? []).map((a) => [a.id, a]));
@@ -31,7 +35,7 @@ export default async function JournalPage({ searchParams }: { searchParams: Prom
     <div className="max-w-3xl space-y-6">
       <div>
         <h1 className="font-heading text-2xl font-semibold tracking-tight">Diario</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Cada factura, cobro y nota de crédito se anota aquí sola, en pesos.</p>
+        <p className="mt-1 text-sm text-muted-foreground">Cada factura, cobro, gasto y pago se anota aquí solo, en pesos.</p>
       </div>
       <form className="flex gap-2">
         <Input name="mes" type="month" aria-label="Mes" defaultValue={month} className="max-w-48" />
@@ -62,6 +66,26 @@ export default async function JournalPage({ searchParams }: { searchParams: Prom
       ) : (
         <p className="text-muted-foreground">No hay movimientos en este mes.</p>
       )}
+      <Section title="Anotar otro movimiento">
+        <SaveForm action={addMovement} submit="Anotar movimiento" confirm="Sí, anotarlo" resetOnSave>
+          <p className="text-sm text-muted-foreground">
+            Para pagar la tarjeta o los impuestos, pasar dinero de un banco a otro o anotar un aporte. Si te equivocas, anota el contrario.
+          </p>
+          <div className="grid gap-4 sm:grid-cols-2">
+            {([["from", "Sale de (haber)"], ["to", "Va a (debe)"]] as const).map(([name, label]) => (
+              <Field key={name} id={name} label={label}>
+                <select id={name} name={name} defaultValue="" required className={selectClass}>
+                  <option value="" disabled>Elige una</option>
+                  {[...accounts.values()].filter((a) => a.active && a.code !== "1104" && a.code !== "2101").map((a) => <option key={a.id} value={a.code}>{a.code} {a.name}</option>)}
+                </select>
+              </Field>
+            ))}
+            <Field id="amount" label="Monto en pesos"><Input id="amount" name="amount" inputMode="decimal" required /></Field>
+            <Field id="date" label="Fecha"><Input id="date" name="date" type="date" max={todayRD()} defaultValue={todayRD()} required /></Field>
+          </div>
+          <Field id="memo" label="Qué fue"><Input id="memo" name="memo" maxLength={200} required /></Field>
+        </SaveForm>
+      </Section>
     </div>
   );
 }

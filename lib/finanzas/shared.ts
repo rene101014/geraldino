@@ -75,3 +75,60 @@ export function invoiceState(i: Invoice, today: string): string {
   if (i.balance === 0) return "Saldada";
   return isOverdue(i, today) ? "Vencida" : "Por cobrar";
 }
+
+export type Supplier = T["suppliers"]["Row"];
+export type Expense = T["expenses"]["Row"];
+export type ExpensePayment = T["expense_payments"]["Row"];
+
+export const SUPPLIER_KINDS = [
+  ["empresa", "Empresa"],
+  ["persona", "Persona física"],
+  ["exterior", "Del exterior"],
+] as const;
+
+/** "Tipo de bienes y servicios comprados" del formato 606. */
+export const DGII_EXPENSE_TYPES = [
+  ["09", "Costo de una producción o venta"],
+  ["02", "Trabajos, suministros y servicios"],
+  ["03", "Alquileres"],
+  ["01", "Gastos de personal"],
+  ["04", "Gastos de activos fijos"],
+  ["05", "Gastos de representación"],
+  ["06", "Otras deducciones admitidas"],
+  ["07", "Gastos financieros"],
+  ["08", "Gastos extraordinarios"],
+  ["10", "Compra de activos"],
+  ["11", "Seguros"],
+] as const;
+
+export const SOURCE_ACCOUNTS = [
+  ["1102", "Banco en pesos"],
+  ["1103", "Banco en dólares"],
+  ["1101", "Caja (efectivo)"],
+  ["2110", "Tarjeta de crédito"],
+  ["2109", "Lo puso un socio"],
+] as const;
+
+/**
+ * Retenciones al pagarle a una persona física, vigentes desde el 1 de julio de
+ * 2026 (Ley 30-26, art. 17; el 3 % es el art. 70 del Reglamento 139-98 sobre la
+ * tasa nueva). El ITBIS se retiene completo (Norma 02-05). `type` es el código
+ * de retención del 606.
+ */
+export const WITHHOLDINGS = [
+  { key: "honorarios", label: "Honorarios y servicios profesionales", isr: 0.15, type: "2" },
+  { key: "tecnico", label: "Servicio técnico o mano de obra", isr: 0.03, type: "3" },
+  { key: "alquiler", label: "Alquiler", isr: 0.15, type: "1" },
+] as const;
+
+export const cents = round2;
+/** "5,000.00" -> 5000 */
+export const toNumber = (v: string) => Number(v.replace(/,/g, "")) || 0;
+
+export function expenseState(e: Expense, today: string): string {
+  if (e.voided_at) return "Anulado";
+  if (e.modifies_id) return "Nota de crédito";
+  if (e.balance < 0) return "A favor nuestro";
+  if (e.balance === 0) return "Pagado";
+  return e.due_date < today ? "Vencido" : "Por pagar";
+}

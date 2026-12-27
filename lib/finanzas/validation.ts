@@ -101,3 +101,53 @@ export const paymentSchema = z.object({
   deposit_code: z.enum(["1101", "1102", "1103"], "Elige dónde entró el dinero."),
   reference: z.string().trim().max(200),
 });
+
+export const supplierSchema = z
+  .object({
+    name: z.string().trim().min(1, "Escribe el nombre."),
+    kind: z.enum(["empresa", "persona", "exterior"], "Elige qué tipo de suplidor es."),
+    tax_id: optional,
+    phone: optional,
+    email,
+    address: optional,
+    bank_info: optional,
+    credit_days: z.coerce.number("Revisa los días de crédito.").int("Revisa los días de crédito.").min(0, "Revisa los días de crédito.").max(365, "El crédito llega hasta 365 días."),
+    ledger_account_id: z.string().transform((v) => v || null),
+    active: z.boolean(),
+  })
+  .transform((d) => (d.kind === "exterior" || !d.tax_id ? d : { ...d, tax_id: digits(d.tax_id) }))
+  .refine((d) => d.kind === "exterior" || !d.tax_id || /^(\d{9}|\d{11})$/.test(d.tax_id), {
+    message: "El RNC lleva 9 números y la cédula 11.",
+  });
+
+export const expensePaymentSchema = z.object({
+  paid_on: date,
+  amount: money,
+  withheld_isr: money,
+  withheld_itbis: money,
+  isr_type: z.enum(["1", "2", "3"]).nullable(),
+  exchange_rate: rate,
+  source_code: z.enum(["1101", "1102", "1103", "2109", "2110"], "Elige de dónde salió el dinero."),
+  reference: z.string().trim().max(200),
+});
+export type ExpensePaymentDraft = z.input<typeof expensePaymentSchema>;
+
+export const expenseSchema = z.object({
+  supplier_id: z.string().uuid("Elige el suplidor."),
+  description: z.string().trim().min(1, "Escribe qué se compró.").max(300, "La descripción es demasiado larga."),
+  ncf: z.string().trim().max(30),
+  dgii_type: z.enum(["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11"], "Elige el tipo de gasto."),
+  ledger_account_id: z.string().uuid("Elige la cuenta."),
+  issue_date: date,
+  credit_days: z.coerce.number("Revisa los días de crédito.").int("Revisa los días de crédito.").min(0, "Revisa los días de crédito.").max(365, "El crédito llega hasta 365 días."),
+  currency: z.enum(["DOP", "USD"]),
+  exchange_rate: rate,
+  services_amount: money,
+  goods_amount: money,
+  tax_amount: money,
+  tax_creditable: z.boolean(),
+  selective_tax: money,
+  other_taxes: money,
+  tip: money,
+});
+export type ExpenseDraft = z.input<typeof expenseSchema>;
