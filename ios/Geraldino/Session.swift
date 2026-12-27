@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import Security
+import WebKit
 
 struct AppError: LocalizedError {
     let message: String
@@ -83,6 +84,10 @@ final class Session {
         tokens = nil
         Keychain.delete()
         state = .signedOut
+        // La próxima persona no debe encontrar abierto el panel de esta.
+        WKWebsiteDataStore.default().removeData(
+            ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast
+        ) {}
     }
 
     // MARK: - API
@@ -121,6 +126,8 @@ final class Session {
             throw AppError(message: "La respuesta no se entendió. Actualiza la app.")
         }
     }
+
+    func accessToken() async throws -> String { try await validToken() }
 
     // MARK: - Tokens
 

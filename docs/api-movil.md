@@ -7,6 +7,7 @@ el token sola (`ios/Geraldino/Session.swift`). Para "olvidé mi clave", la app a
 | Ruta | Qué hace |
 |---|---|
 | `GET /api/movil/yo` | Persona, rol y opciones para crear (cuentas, editores) |
+| `GET /api/movil/panel?to=/admin/…` | Solo admin: abre el panel web dentro de la app, con sesión propia |
 | `GET /api/movil/trabajos` | `{ jobs: [...] }`, solo los suyos |
 | `POST /api/movil/trabajos` | Camarógrafo: crea grabación. Cliente: solicita agenda |
 | `GET /api/movil/trabajos/:id` | Detalle, con `actions` y `upload` permitidos ahora |

@@ -138,6 +138,36 @@ final class FlowTests: XCTestCase {
         shot("11-admin-entregado")
     }
 
+    func test7Panel() {
+        open(as: "admin")
+        see("Reel de lanzamiento")
+        sleep(1) // el aviso de guardar clave termina de cerrarse
+        app.tabBars.buttons["Panel"].tap()
+        see("Cotizaciones")
+        shot("13-panel")
+        tap("Galerías")
+        let page = app.webViews.firstMatch
+        XCTAssert(page.staticTexts["Entrega Provenza"].waitForExistence(timeout: 30), "El panel no abrió")
+        shot("14-galerias")
+        page.staticTexts["Entrega Provenza"].tap()
+        XCTAssert(page.staticTexts["Selecciones del cliente"].waitForExistence(timeout: 15) || page.staticTexts["Fotos"].exists)
+        shot("15-galeria")
+        app.navigationBars.buttons["Página anterior"].tap()
+        XCTAssert(page.staticTexts["Entrega Provenza"].waitForExistence(timeout: 15))
+        // Volver y abrir otra sección: ya no hace falta otra sesión.
+        app.navigationBars.buttons["Panel"].tap()
+        tap("CRM")
+        XCTAssert(page.staticTexts["EAB"].waitForExistence(timeout: 20))
+        shot("16-crm")
+    }
+
+    // Un camarógrafo no recibe el panel, ni siquiera en el menú.
+    func test8SinPanel() {
+        open(as: "cam")
+        see("Tus grabaciones")
+        XCTAssertFalse(app.tabBars.buttons["Panel"].exists)
+    }
+
     func test6ClienteRecibe() {
         open(as: "edw")
         see("Entregados")

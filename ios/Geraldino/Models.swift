@@ -15,6 +15,8 @@ struct Me: Decodable {
     let canCreate: Bool
     let accounts: [Option]
     let editors: [Option]
+    // Solo el administrador lo recibe.
+    let panel: [PanelItem]?
 
     var isClient: Bool { role == "cliente" }
 }

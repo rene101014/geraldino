@@ -25,7 +25,14 @@ struct GeraldinoApp: App {
                         Button("Salir") { session.signOut() }
                     }
                 case .signedIn(let me):
-                    JobsView(me: me)
+                    if let panel = me.panel, !panel.isEmpty {
+                        TabView {
+                            JobsView(me: me).tabItem { Label("Oficina", systemImage: "film.stack") }
+                            PanelView(items: panel).tabItem { Label("Panel", systemImage: "square.grid.2x2") }
+                        }
+                    } else {
+                        JobsView(me: me)
+                    }
                 }
             }
             .environment(session)

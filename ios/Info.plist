@@ -2,5 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
 	<key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
+	<key>NSCameraUsageDescription</key><string>Para tomar fotos o videos y subirlos a tu oficina.</string>
+	<key>NSMicrophoneUsageDescription</key><string>Para grabar videos con sonido y subirlos a tu oficina.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key><string>Para guardar en tu galería las fotos que descargues.</string>
 	<key>ITSAppUsesNonExemptEncryption</key><false/>
 </dict></plist>
