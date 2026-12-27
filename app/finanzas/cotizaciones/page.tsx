@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
 import { formatMoney } from "@/lib/data/crm";
 import { unwrap } from "@/lib/data/fetch-or-throw";
 import { QUOTE_STATUS_LABELS } from "@/lib/data/quotes";
@@ -11,6 +13,9 @@ export default async function FinanceQuotesPage() {
   ) ?? [];
   const items = quotes.length
     ? unwrap(await db.from("crm_quote_items").select("*").in("quote_id", quotes.map((q) => q.id)).order("order_index"), "las líneas") ?? []
+    : [];
+  const invoices = quotes.length
+    ? unwrap(await db.from("invoices").select("id, number, quote_id").in("quote_id", quotes.map((q) => q.id)).order("created_at"), "las facturas") ?? []
     : [];
 
   return (
@@ -38,6 +43,14 @@ export default async function FinanceQuotesPage() {
                   {q.discount ? <Row label="Descuento" value={formatMoney(-q.discount, q.currency)} /> : null}
                   {q.tax_enabled ? <Row label={`ITBIS (${q.tax_rate}%)`} value={formatMoney(q.tax_amount, q.currency)} /> : null}
                 </dl>
+                <div className="flex flex-wrap items-center gap-3 px-4 pb-4 text-sm">
+                  {invoices.filter((i) => i.quote_id === q.id).map((i) => (
+                    <Link key={i.id} href={`/finanzas/facturas/${i.id}`} className="underline">{i.number ?? "Borrador de factura"}</Link>
+                  ))}
+                  <Button asChild size="sm" variant={invoices.some((i) => i.quote_id === q.id) ? "outline" : "default"}>
+                    <Link href={`/finanzas/facturas/nueva?cotizacion=${q.id}`}>{invoices.some((i) => i.quote_id === q.id) ? "Facturar otra parte" : "Facturar"}</Link>
+                  </Button>
+                </div>
               </details>
             </li>
           ))}

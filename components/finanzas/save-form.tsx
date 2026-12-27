@@ -14,6 +14,7 @@ export function SaveForm({
   children,
   goTo,
   resetOnSave = false,
+  confirm,
 }: {
   action: (fd: FormData) => Promise<SaveState>;
   submit: string;
@@ -21,15 +22,20 @@ export function SaveForm({
   /** Al crear, abre `${goTo}/<id>`. */
   goTo?: string;
   resetOnSave?: boolean;
+  /** Para lo que no se puede deshacer: pide un segundo toque con este texto. */
+  confirm?: string;
 }) {
   const router = useRouter();
   const [error, setError] = useState<string>();
+  const [armed, setArmed] = useState(false);
   const [pending, start] = useTransition();
   return (
     <form
       className="space-y-4"
       onSubmit={(e) => {
         e.preventDefault();
+        if (confirm && !armed) return setArmed(true);
+        setArmed(false);
         const form = e.currentTarget;
         const fd = new FormData(form);
         start(async () => {
@@ -44,7 +50,9 @@ export function SaveForm({
     >
       {children}
       {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
-      <Button type="submit" disabled={pending}>{pending ? "Guardando…" : submit}</Button>
+      <Button type="submit" disabled={pending} onBlur={() => setArmed(false)}>
+        {pending ? "Guardando…" : armed ? confirm : submit}
+      </Button>
     </form>
   );
 }

@@ -5,6 +5,7 @@ import { saveClient, saveClientPrices } from "@/app/finanzas/actions";
 import { ClientFields } from "@/components/finanzas/client-fields";
 import { SaveForm } from "@/components/finanzas/save-form";
 import { Section } from "@/components/oficina/job-parts";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatMoney } from "@/lib/data/crm";
 import { unwrap } from "@/lib/data/fetch-or-throw";
@@ -30,9 +31,12 @@ export default async function FinanceClientPage({ params }: { params: Promise<{ 
       <Link href="/finanzas/clientes" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
         <ArrowLeft className="size-4" aria-hidden /> Clientes
       </Link>
-      <div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
         <h1 className="font-heading text-2xl font-semibold tracking-tight">{c.name}</h1>
         {missing.length ? <p className="mt-1 text-sm text-muted-foreground">Para facturarle falta: {missing.join(", ")}.</p> : null}
+        </div>
+        <Button asChild variant="outline"><Link href={`/finanzas/facturas/nueva?cliente=${c.id}`}>Hacer factura</Link></Button>
       </div>
       <Section title="Datos para facturar">
         <SaveForm key={c.updated_at} action={saveClient.bind(null, c.id)} submit="Guardar datos">
