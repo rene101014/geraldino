@@ -181,7 +181,7 @@ function ProjectCard({
           <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
             <Camera className="size-3.5" /> Galerías de entrega
           </p>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {unlinkedGalleries.length > 0 && (
               <Select
                 value=""

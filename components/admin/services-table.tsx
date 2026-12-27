@@ -94,7 +94,7 @@ function ServiceRow({
       </TableCell>
       <TableCell>
         <p className="font-medium">{service.title}</p>
-        <p className="line-clamp-1 text-xs text-muted-foreground">
+        <p className="line-clamp-1 text-xs max-md:hidden text-muted-foreground">
           {service.description}
         </p>
       </TableCell>

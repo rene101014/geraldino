@@ -158,7 +158,7 @@ export function MailingStudio({ draft: initial, brand }: { draft: MailDraft; bra
   }
 
   return (
-    <div className="-m-8 flex h-screen flex-col">
+    <div className="-m-4 flex h-dvh flex-col md:-m-8">
       {/* Encabezado */}
       <div className="flex flex-wrap items-center gap-3 border-b border-border bg-card px-6 py-3">
         <Button asChild variant="ghost" size="sm">
