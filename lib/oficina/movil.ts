@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import type { ActionState } from "@/app/oficina/actions";
-import { bearer, getMember, type TeamMember } from "@/lib/auth/member";
+import { getMember, type TeamMember } from "@/lib/auth/member";
 import { canUpload, clientOwners } from "@/lib/oficina/jobs";
 import { loadJobDetails } from "@/lib/oficina/load";
 import {
@@ -14,6 +15,7 @@ import {
   type OfficeJob,
 } from "@/lib/oficina/shared";
 import { getSiteUrl } from "@/lib/seo/site-url";
+import { bearer } from "@/lib/supabase/server";
 
 // Contrato con la app de iOS (docs/api-movil.md). Aquí se arma a mano lo que
 // sale: nunca se devuelve una fila completa, porque trae correos y tokens.
@@ -45,6 +47,26 @@ export function toFormData(body: Record<string, unknown>): FormData {
   for (const [k, v] of Object.entries(body)) if (typeof v === "string") fd.set(k, v);
   return fd;
 }
+
+// Datos de un trabajo. Lo que un rol no puede decidir lo descarta su acción.
+export const jobInput = z
+  .object({
+    title: z.string().max(300),
+    shoot_date: z.iso.date(),
+    shoot_time: z.string().max(50).optional(),
+    location: z.string().max(500).optional(),
+    brief: z.string().max(5000).optional(),
+    refs: z.string().max(5000).optional(),
+    account_id: z.uuid().optional(),
+    client_name: z.string().max(300).optional(),
+    client_email: z.string().max(300).optional(),
+    client_whatsapp: z.string().max(50).optional(),
+    camera_id: z.uuid().optional(),
+    editor_id: z.uuid().optional(),
+    due_date: z.iso.date().optional(),
+    requires_approval: z.boolean().optional(),
+  })
+  .transform((d) => ({ ...d, requires_approval: d.requires_approval ? "on" : undefined }));
 
 export function reply(r: ActionState) {
   if (r.error && !r.saved && !r.jobId) return fail(r.error, r.error === NO_PERMISSION ? 403 : 422);
@@ -163,6 +185,22 @@ export async function jobDetail(me: TeamMember, job: OfficeJob) {
       ? active("cliente_editor").filter((m) => m.account_id === me.account_id).map(person)
       : [],
     myEditorId: me.role === "cliente" ? job.client_editor_id : null,
+    // Lo que edita el administrador en el formulario del trabajo.
+    edit: admin
+      ? {
+          accountId: job.account_id,
+          clientEmail: job.client_email,
+          clientWhatsapp: job.client_whatsapp,
+          cameraId: job.camera_id,
+          requiresApproval: job.requires_approval,
+        }
+      : null,
+    people: admin
+      ? {
+          camera: (job.camera_id && d.names.get(job.camera_id)) || null,
+          editor: (job.editor_id && d.names.get(job.editor_id)) || null,
+        }
+      : null,
     history: client
       ? []
       : d.events.map((e) => ({

@@ -8,11 +8,27 @@ struct JobsView: View {
     @State private var error: String?
     @State private var path: [String] = []
     @State private var creating = false
+    @State private var search = ""
+    @State private var history = false
+    @State private var notice: String?
 
     var body: some View {
         NavigationStack(path: $path) {
             List {
                 if let error { Text(error).foregroundStyle(.red) }
+                if me.isAdmin, jobs?.isEmpty == false {
+                    Picker("Mostrar", selection: $history) {
+                        Text("En curso").tag(false)
+                        Text("Terminados").tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets())
+                    if sections.isEmpty {
+                        Text(!search.trimmed.isEmpty ? "Sin resultados." : history ? "Nada terminado todavía." : "No hay nada en curso.")
+                            .foregroundStyle(.secondary)
+                    }
+                }
                 ForEach(sections, id: \.title) { section in
                     Section(section.title) {
                         ForEach(section.jobs) { job in
@@ -46,7 +62,20 @@ struct JobsView: View {
             }
             .refreshable { await load() }
             .sheet(isPresented: $creating) {
-                NewJobView(me: me) { id in path = [id] }
+                if me.isAdmin {
+                    WithChoices {
+                        JobFormView(choices: $0, job: nil) { reply in
+                            notice = reply.warning
+                            if let id = reply.jobId { path = [id] }
+                        }
+                    }
+                } else {
+                    NewJobView(me: me) { id in path = [id] }
+                }
+            }
+            .modifier(Search(active: me.isAdmin, text: $search))
+            .alert(notice ?? "", isPresented: .init(get: { notice != nil }, set: { if !$0 { notice = nil } })) {
+                Button("Entendido") {}
             }
             // Al volver del detalle o a la app, algo pudo cambiar.
             .task(id: path.isEmpty && phase == .active) {
@@ -95,7 +124,10 @@ struct JobsView: View {
     private struct Group { let title: String; let jobs: [Job]; var showDate = true }
 
     private var sections: [Group] {
-        let all = jobs ?? []
+        let all = (jobs ?? []).filter {
+            $0.title.matches(search) || $0.clientName.matches(search)
+                || ($0.camera ?? "").matches(search) || ($0.editor ?? "").matches(search)
+        }
         func pick(_ title: String, _ statuses: String..., oldestFirst: Bool = false) -> Group {
             let list = all.filter { statuses.contains($0.status) }
                 .sorted { oldestFirst ? $0.shootDate < $1.shootDate : $0.shootDate > $1.shootDate }
@@ -129,6 +161,8 @@ struct JobsView: View {
             ]
         case "cliente_editor":
             groups = [pick("Para descargar", "en_cliente")]
+        case "admin" where history:
+            groups = [pick("Entregados", "entregado"), pick("Cancelados", "cancelado")]
         default:
             groups = [
                 pick("Por aprobar", "en_revision"),
@@ -136,8 +170,6 @@ struct JobsView: View {
                 pick("Por grabar", "programado", oldestFirst: true),
                 pick("En edición", "en_edicion"),
                 pick("Con el cliente", "en_cliente"),
-                pick("Entregados", "entregado"),
-                pick("Cancelados", "cancelado"),
             ]
         }
         return groups.filter { !$0.jobs.isEmpty }
@@ -155,7 +187,7 @@ struct JobsView: View {
     }
 }
 
-private struct JobRow: View {
+struct JobRow: View {
     let job: Job
     let showDate: Bool
 
@@ -169,12 +201,24 @@ private struct JobRow: View {
             if let place = job.location {
                 Label(place, systemImage: "mappin.and.ellipse").font(.subheadline).foregroundStyle(.secondary)
             }
+            if !crew.isEmpty { Label(crew, systemImage: "person.2").font(.subheadline).foregroundStyle(.secondary) }
             if job.late { Text("Atrasado").font(.subheadline.bold()).foregroundStyle(.red) }
         }
         .padding(.vertical, 4)
     }
 
+    private var crew: String { [job.camera, job.editor].compactMap { $0 }.joined(separator: ", ") }
+
     private var when: String {
         [showDate ? Day.label(job.shootDate) : nil, job.shootTime].compactMap { $0 }.joined(separator: ", ")
+    }
+}
+
+private struct Search: ViewModifier {
+    let active: Bool
+    @Binding var text: String
+
+    func body(content: Content) -> some View {
+        if active { content.searchable(text: $text, prompt: "Buscar trabajo") } else { content }
     }
 }

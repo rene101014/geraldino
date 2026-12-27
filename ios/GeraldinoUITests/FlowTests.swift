@@ -138,34 +138,141 @@ final class FlowTests: XCTestCase {
         shot("11-admin-entregado")
     }
 
-    func test7Panel() {
+    private func section(_ name: String) {
         open(as: "admin")
-        see("Reel de lanzamiento")
+        XCTAssert(app.tabBars.buttons[name].waitForExistence(timeout: 20))
         sleep(1) // el aviso de guardar clave termina de cerrarse
-        app.tabBars.buttons["Panel"].tap()
-        see("Cotizaciones")
-        shot("13-panel")
-        tap("Galerías")
-        let page = app.webViews.firstMatch
-        XCTAssert(page.staticTexts["Entrega Provenza"].waitForExistence(timeout: 30), "El panel no abrió")
-        shot("14-galerias")
-        page.staticTexts["Entrega Provenza"].tap()
-        XCTAssert(page.staticTexts["Selecciones del cliente"].waitForExistence(timeout: 15) || page.staticTexts["Fotos"].exists)
-        shot("15-galeria")
-        app.navigationBars.buttons["Página anterior"].tap()
-        XCTAssert(page.staticTexts["Entrega Provenza"].waitForExistence(timeout: 15))
-        // Volver y abrir otra sección: ya no hace falta otra sesión.
-        app.navigationBars.buttons["Panel"].tap()
-        tap("CRM")
-        XCTAssert(page.staticTexts["EAB"].waitForExistence(timeout: 20))
-        shot("16-crm")
+        app.tabBars.buttons[name].tap()
     }
 
-    // Un camarógrafo no recibe el panel, ni siquiera en el menú.
-    func test8SinPanel() {
+    private func write(_ field: String, _ text: String, line: UInt = #line) {
+        let match = NSPredicate(format: "placeholderValue == %@ OR label == %@", field, field)
+        let input = app.descendants(matching: .any).matching(NSPredicate(format: "elementType IN {49, 52}")).matching(match).firstMatch
+        for _ in 0..<4 where !(input.exists && input.isHittable) { app.swipeUp() }
+        XCTAssert(input.waitForExistence(timeout: 5), "No hay campo: \(field)", line: line)
+        input.tap()
+        input.typeText(text)
+    }
+
+    func testCRM() {
+        section("CRM")
+        see("Marca EAB")
+        shot("20-crm")
+        app.navigationBars.buttons["Nuevo cliente"].tap()
+        XCTAssert(app.textFields["Nombre"].waitForExistence(timeout: 15))
+        write("Nombre", "Hotel Prueba")
+        write("WhatsApp", "8095550000")
+        app.navigationBars.buttons["Guardar"].tap()
+        see("WhatsApp 8095550000")
+        tap("Nuevo trabajo")
+        XCTAssert(app.textFields["Título"].waitForExistence(timeout: 15))
+        write("Título", "Video institucional")
+        write("Monto", "45000")
+        app.navigationBars.buttons["Guardar"].tap()
+        see("RD$45,000.00")
+        shot("21-cliente")
+    }
+
+    func testCotizaciones() {
+        section("Cotizaciones")
+        see("Paquete anual")
+        shot("22-cotizaciones")
+        app.navigationBars.buttons["Nueva cotización"].tap()
+        XCTAssert(app.textFields["Título"].waitForExistence(timeout: 15))
+        write("Título", "Sesión de producto")
+        write("Nombre en la cotización", "Ana")
+        write("Descripción", "Fotos de catálogo")
+        write("0", "10000")
+        shot("23-cotizacion-formulario")
+        app.navigationBars.buttons["Guardar"].tap()
+        see("RD$11,800.00")
+        see("Compartir enlace")
+        shot("24-cotizacion")
+        tap("Eliminar cotización")
+        app.buttons["Eliminar"].firstMatch.tap()
+        see("Paquete anual")
+    }
+
+    func testGalerias() {
+        section("Galerías")
+        see("Boda de Alejandra")
+        sleep(2)
+        shot("25-galerias")
+        tap("Boda de Alejandra")
+        see("Alejandra, 2 fotos")
+        sleep(2)
+        shot("26-galeria")
+        tap("DSC_001.jpg")
+        see("1 de 2")
+        sleep(2)
+        shot("27-foto")
+        app.swipeLeft()
+        see("2 de 2")
+        app.navigationBars.buttons["Cerrar"].tap()
+        tap("Traer fotos de Drive")
+        see("8 fotos traídas")
+        dismissKeyboardAndAlert()
+        app.swipeDown()
+        see("Alejandra, 2 fotos")
+    }
+
+    func testMailing() {
+        section("Mailing")
+        tap("Nuevo correo de Provenza")
+        see("Cuéntame qué correo quieres")
+        shot("28-correo-nuevo")
+        write("Tu pedido", "FALLA")
+        app.buttons["Pedir"].tap()
+        see("fallo simulado", 40)
+        dismissKeyboardAndAlert()
+        // El pedido vuelve al cuadro para no escribirlo otra vez.
+        let back = app.descendants(matching: .any).matching(NSPredicate(format: "value == 'FALLA'")).firstMatch
+        XCTAssert(back.waitForExistence(timeout: 10))
+        tap("Oferta de mesas") // un ejemplo reemplaza lo escrito
+        app.buttons["Pedir"].tap()
+        see("Diseñando el correo")
+        shot("29-correo-pidiendo")
+        see("DESPIDE EL AÑO", 60)
+        shot("30-correo-vista")
+        app.navigationBars.buttons["Enviar correo"].tap()
+        see("Clientes fiestas (1,240)")
+        shot("31-correo-enviar")
+        tap("Enviar ahora")
+        see("¿Enviar a 1,240 contactos?")
+        shot("32-correo-confirmar")
+        tap("Sí, enviar ahora")
+        see("480 (40", 30)
+        shot("33-correo-resultados")
+    }
+
+    func testOficinaAdmin() {
+        section("Oficina")
+        app.navigationBars.buttons["Nueva grabación"].tap()
+        XCTAssert(app.textFields["Título"].waitForExistence(timeout: 15))
+        write("Título", "Rodaje del hotel")
+        write("Nombre del cliente", "Hotel Azul")
+        write("Lugar", "Bávaro")
+        shot("34-oficina-formulario")
+        app.navigationBars.buttons["Guardar"].tap()
+        see("Hotel Azul", 30)
+        see("Cesar")
+        shot("35-oficina-detalle")
+        app.navigationBars.buttons["Editar"].tap()
+        XCTAssert(app.textFields["Título"].waitForExistence(timeout: 15))
+        write("Título", " 2")
+        app.navigationBars.buttons["Guardar"].tap()
+        see("Cambios guardados.")
+        dismissKeyboardAndAlert()
+        app.navigationBars.buttons.firstMatch.tap()
+        see("Cesar, EditorNuestro")
+        shot("36-oficina-lista")
+    }
+
+    // Un camarógrafo no recibe las secciones del administrador.
+    func test8SinSecciones() {
         open(as: "cam")
         see("Tus grabaciones")
-        XCTAssertFalse(app.tabBars.buttons["Panel"].exists)
+        XCTAssertFalse(app.tabBars.firstMatch.exists)
     }
 
     func test6ClienteRecibe() {

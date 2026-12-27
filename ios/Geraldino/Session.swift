@@ -1,7 +1,6 @@
 import Foundation
 import Observation
 import Security
-import WebKit
 
 struct AppError: LocalizedError {
     let message: String
@@ -84,10 +83,7 @@ final class Session {
         tokens = nil
         Keychain.delete()
         state = .signedOut
-        // La próxima persona no debe encontrar abierto el panel de esta.
-        WKWebsiteDataStore.default().removeData(
-            ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast
-        ) {}
+        PhotoStore.clear()
     }
 
     // MARK: - API
@@ -104,18 +100,11 @@ final class Session {
         var request = URLRequest(url: Config.api.appending(path: path))
         request.httpMethod = method
         request.httpBody = body
-        request.timeoutInterval = 60
+        request.timeoutInterval = 90
         request.cachePolicy = .reloadIgnoringLocalCacheData
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
 
-        var token = try await validToken()
-        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        var (data, status) = try await send(request)
-        if status == 401 {
-            token = try await validToken(rejected: token)
-            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-            (data, status) = try await send(request)
-        }
+        let (data, status) = try await authorized(request)
         guard (200..<300).contains(status) else {
             let message = (try? JSONDecoder().decode([String: String].self, from: data))?["error"]
             throw AppError(message: message ?? "Algo falló. Intenta de nuevo.", status: status)
@@ -127,7 +116,63 @@ final class Session {
         }
     }
 
-    func accessToken() async throws -> String { try await validToken() }
+    private func authorized(_ original: URLRequest) async throws -> (Data, Int) {
+        var request = original
+        let token = try await validToken()
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        let first = try await send(request)
+        guard first.1 == 401 else { return first }
+        request.setValue("Bearer \(try await validToken(rejected: token))", forHTTPHeaderField: "Authorization")
+        return try await send(request)
+    }
+
+    // Miniatura de una foto de Drive, al tamaño que haga falta.
+    func photo(_ fileId: String, size: Int) async throws -> Data {
+        let url = Config.api.appending(path: "api/admin/drive/\(fileId)")
+            .appending(queryItems: [URLQueryItem(name: "size", value: String(size))])
+        let (data, status) = try await authorized(URLRequest(url: url))
+        guard status == 200 else { throw AppError(message: "No se pudo cargar la foto.", status: status) }
+        return data
+    }
+
+    // Sube una imagen para un correo y devuelve su dirección pública.
+    func uploadMailImage(_ jpeg: Data, mail: String) async throws -> String {
+        let path = "mailing/\(mail)/\(UUID().uuidString.lowercased()).jpg"
+        var request = URLRequest(url: Config.supabase.appending(path: "storage/v1/object/\(path)"))
+        request.httpMethod = "POST"
+        request.httpBody = jpeg
+        request.setValue(Config.supabaseKey, forHTTPHeaderField: "apikey")
+        request.setValue("image/jpeg", forHTTPHeaderField: "Content-Type")
+        let (_, status) = try await authorized(request)
+        guard (200..<300).contains(status) else { throw AppError(message: "No se pudo subir la imagen.", status: status) }
+        return Config.supabase.appending(path: "storage/v1/object/public/\(path)").absoluteString
+    }
+
+    // Pide un correo a la IA. Tarda uno o dos minutos: el servidor va avisando
+    // línea por línea para que la conexión no se cierre.
+    func writeMail(_ id: String, text: String, images: [String]) async throws {
+        struct Line: Decodable { let type: String; let message: String? }
+        var request = URLRequest(url: Config.api.appending(path: "api/admin/mailing/\(id)/chat"))
+        request.httpMethod = "POST"
+        request.httpBody = try JSONSerialization.data(withJSONObject: ["text": text, "images": images])
+        request.timeoutInterval = 300
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("Bearer \(try await validToken())", forHTTPHeaderField: "Authorization")
+        do {
+            let (bytes, response) = try await URLSession.shared.bytes(for: request)
+            let ok = (response as? HTTPURLResponse)?.statusCode == 200
+            for try await line in bytes.lines {
+                guard ok else {
+                    let reply = try? JSONDecoder().decode([String: String].self, from: Data(line.utf8))
+                    throw AppError(message: reply?["error"] ?? "Algo falló. Intenta de nuevo.")
+                }
+                guard let event = try? JSONDecoder().decode(Line.self, from: Data(line.utf8)) else { continue }
+                if event.type == "done" { return }
+                if event.type == "error" { throw AppError(message: event.message ?? "Algo falló.") }
+            }
+        } catch is URLError {}
+        throw AppError(message: "Se cortó la conexión antes de terminar. Inténtalo otra vez.")
+    }
 
     // MARK: - Tokens
 

@@ -12,6 +12,7 @@ struct JobDetailView: View {
     @State private var confirming: JobAction?
     @State private var removing: JobFile?
     @State private var busy = false
+    @State private var editing = false
 
     var body: some View {
         List {
@@ -29,6 +30,10 @@ struct JobDetailView: View {
         .navigationTitle(job?.title ?? "")
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await load() }
+        .toolbar { if job?.edit != nil { Button("Editar") { editing = true } } }
+        .sheet(isPresented: $editing) {
+            if let job { WithChoices { JobFormView(choices: $0, job: job) { finish($0) } } }
+        }
         .task(id: phase == .active) { if phase == .active { await load() } }
         .sheet(item: $sheet) { action in
             if let job {
@@ -107,6 +112,10 @@ struct JobDetailView: View {
             if let place = job.location {
                 LabeledContent("Lugar", value: place)
                 if let map = maps(place) { Link(destination: map) { Label("Cómo llegar", systemImage: "map") } }
+            }
+            if let people = job.people {
+                LabeledContent("Camarógrafo", value: people.camera ?? "Sin asignar")
+                LabeledContent("Editor", value: people.editor ?? "Sin asignar")
             }
             if let due = job.dueDate { LabeledContent("Entrega", value: Day.label(due)) }
             if let brief = job.brief { Text(brief).textSelection(.enabled) }
