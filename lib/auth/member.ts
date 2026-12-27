@@ -28,6 +28,12 @@ export const getMember = cache(async (): Promise<TeamMember | null> => {
   return data;
 });
 
+/** René o quien lleva las finanzas. */
+export async function isFinance(): Promise<boolean> {
+  const role = (await getMember())?.role;
+  return role === "admin" || role === "finanzas";
+}
+
 export async function isAdmin(): Promise<boolean> {
   return (await getMember())?.role === "admin";
 }

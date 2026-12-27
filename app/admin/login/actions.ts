@@ -29,7 +29,7 @@ export async function signIn(
     return { error: "Email o contraseña incorrectos." };
   }
 
-  redirect(/^\/(admin|oficina)(\/|$)/.test(next) ? next : "/admin");
+  redirect(/^\/(admin|oficina|finanzas)(\/|$)/.test(next) ? next : "/admin");
 }
 
 // Responde igual exista o no el correo, y el envío va después de responder

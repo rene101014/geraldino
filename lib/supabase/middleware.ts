@@ -33,8 +33,9 @@ export async function updateSession(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   const { pathname } = request.nextUrl;
-  const isPrivateRoute =
-    pathname.startsWith("/admin") || pathname.startsWith("/oficina");
+  const isPrivateRoute = ["/admin", "/oficina", "/finanzas"].some((path) =>
+    pathname.startsWith(path),
+  );
   const isPublicAdminPath = PUBLIC_ADMIN_PATHS.some((path) =>
     pathname.startsWith(path),
   );
