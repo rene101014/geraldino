@@ -69,6 +69,7 @@ export default async function TeamPage() {
             <legend className="mb-2 font-medium">Rol</legend>
             <label className="flex items-center gap-2"><input type="radio" name="role" value="camarografo" required className="accent-primary" /> Camarógrafo</label>
             <label className="flex items-center gap-2"><input type="radio" name="role" value="editor" className="accent-primary" /> Editor</label>
+            <label className="flex items-center gap-2"><input type="radio" name="role" value="finanzas" className="accent-primary" /> Finanzas</label>
             <label className="flex items-center gap-2"><input type="radio" name="role" value="cliente" className="accent-primary" /> Cliente</label>
             <label className="flex items-center gap-2"><input type="radio" name="role" value="cliente_editor" className="accent-primary" /> Editor de un cliente</label>
           </fieldset>

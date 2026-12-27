@@ -7,6 +7,7 @@ export const ADMIN_NAV = [
   { href: "/admin/oficina", label: "Oficina" },
   { href: "/admin/crm", label: "CRM" },
   { href: "/admin/cotizaciones", label: "Cotizaciones" },
+  { href: "/finanzas", label: "Finanzas" },
   { href: "/admin/clientes", label: "Logos" },
   { href: "/admin/galerias", label: "Galerías" },
   { href: "/admin/leads", label: "Mensajes" },

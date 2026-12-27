@@ -492,7 +492,7 @@ export async function returnToCamera(id: string): Promise<ActionState> {
 const memberSchema = z.object({
   name: z.string().min(1, "Escribe el nombre."),
   email: z.string().email("Ese correo no es válido."),
-  role: z.enum(["camarografo", "editor", "cliente", "cliente_editor"], { message: "Elige el rol." }),
+  role: z.enum(["camarografo", "editor", "finanzas", "cliente", "cliente_editor"], { message: "Elige el rol." }),
 });
 
 const MAX_CLIENT_USERS = 15;

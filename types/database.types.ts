@@ -329,6 +329,13 @@ export type Database = {
       }
       crm_accounts: {
         Row: {
+          credit_days: number
+          is_foreign: boolean
+          legal_name: string | null
+          manager_email: string | null
+          manager_id: string | null
+          manager_name: string | null
+          manager_phone: string | null
           address: string | null
           contact_name: string | null
           created_at: string
@@ -346,6 +353,13 @@ export type Database = {
           whatsapp: string | null
         }
         Insert: {
+          credit_days?: number
+          is_foreign?: boolean
+          legal_name?: string | null
+          manager_email?: string | null
+          manager_id?: string | null
+          manager_name?: string | null
+          manager_phone?: string | null
           address?: string | null
           contact_name?: string | null
           created_at?: string
@@ -363,6 +377,13 @@ export type Database = {
           whatsapp?: string | null
         }
         Update: {
+          credit_days?: number
+          is_foreign?: boolean
+          legal_name?: string | null
+          manager_email?: string | null
+          manager_id?: string | null
+          manager_name?: string | null
+          manager_phone?: string | null
           address?: string | null
           contact_name?: string | null
           created_at?: string
@@ -385,6 +406,113 @@ export type Database = {
             columns: ["parent_id"]
             isOneToOne: false
             referencedRelation: "crm_accounts"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
+      ledger_accounts: {
+        Row: {
+          id: string
+          code: string
+          name: string
+          active: boolean
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          code: string
+          name: string
+          active?: boolean
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          code?: string
+          name?: string
+          active?: boolean
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      billing_services: {
+        Row: {
+          id: string
+          name: string
+          price_dop: number | null
+          price_usd: number | null
+          taxable: boolean
+          ledger_account_id: string
+          active: boolean
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          name: string
+          price_dop?: number | null
+          price_usd?: number | null
+          taxable?: boolean
+          ledger_account_id: string
+          active?: boolean
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          name?: string
+          price_dop?: number | null
+          price_usd?: number | null
+          taxable?: boolean
+          ledger_account_id?: string
+          active?: boolean
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "billing_services_ledger_account_id_fkey"
+            columns: ["ledger_account_id"]
+            isOneToOne: false
+            referencedRelation: "ledger_accounts"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
+      client_prices: {
+        Row: {
+          account_id: string
+          service_id: string
+          price_dop: number | null
+          price_usd: number | null
+        }
+        Insert: {
+          account_id: string
+          service_id: string
+          price_dop?: number | null
+          price_usd?: number | null
+        }
+        Update: {
+          account_id?: string
+          service_id?: string
+          price_dop?: number | null
+          price_usd?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "client_prices_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "crm_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_prices_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "billing_services"
             referencedColumns: ["id"]
           }
         ]

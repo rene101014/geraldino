@@ -17,6 +17,7 @@ export const metadata: Metadata = {
 export default async function OfficeLayout({ children }: { children: React.ReactNode }) {
   const me = await getMember();
   if (me?.role === "admin") redirect("/admin/oficina");
+  if (me?.role === "finanzas") redirect("/finanzas");
 
   const { data: account } = me?.account_id
     ? await createServiceClient().from("crm_accounts").select("name").eq("id", me.account_id).maybeSingle()
