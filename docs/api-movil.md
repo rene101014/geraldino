@@ -1,8 +1,8 @@
 # API de la app móvil
 
 La app inicia sesión directo con Supabase Auth (correo y clave, llave pública) y
-manda `Authorization: Bearer <access_token>` en cada petición. El SDK de Supabase
-renueva el token. Para "olvidé mi clave", la app abre `/admin/login`.
+manda `Authorization: Bearer <access_token>` en cada petición. La app renueva
+el token sola (`ios/Geraldino/Session.swift`). Para "olvidé mi clave", la app abre `/admin/login`.
 
 | Ruta | Qué hace |
 |---|---|
@@ -36,3 +36,9 @@ de roles. Tras cada acción, volver a pedir el detalle.
 
 Para subir, usar la `url` con PUT reanudable (`Content-Range`), igual que
 `components/oficina/uploader.tsx`: tras un corte, preguntar con `bytes */total`.
+
+## La app (`ios/`)
+
+Swift nativo, sin librerías. Abrir `ios/Geraldino.xcodeproj`. Las pruebas de
+`GeraldinoUITests` se saltan si no se les pasa un servidor de prueba
+(`TEST_RUNNER_PRUEBA_API`, `TEST_RUNNER_PRUEBA_SUPABASE`); nunca usan producción.
