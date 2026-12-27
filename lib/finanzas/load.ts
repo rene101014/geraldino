@@ -16,3 +16,10 @@ export async function invoiceFormData() {
   };
 }
 export type InvoiceFormData = Awaited<ReturnType<typeof invoiceFormData>>;
+
+/** Cuentas a las que puede ir un gasto: equipos (12xx), costos y gastos. */
+export async function expenseAccounts() {
+  const db = await createClient();
+  const accounts = unwrap(await db.from("ledger_accounts").select("*").order("code"), "las cuentas") ?? [];
+  return accounts.filter((a) => /^(12|5|6)/.test(a.code));
+}
