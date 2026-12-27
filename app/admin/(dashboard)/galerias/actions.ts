@@ -136,6 +136,78 @@ export async function setGalleryStatus(id: string, status: string) {
   revalidatePath(`/admin/galerias/${id}`);
 }
 
+// Deja las fotos guardadas iguales a la carpeta SIN borrar y crear todo de
+// nuevo: lo que eligió el cliente apunta a estas filas y se borraría con ellas.
+async function savePhotos(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  galleryId: string,
+  images: Awaited<ReturnType<typeof listFolderImages>>,
+): Promise<boolean> {
+  const old: { id: string; drive_file_id: string; filename: string }[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await supabase
+      .from("gallery_photos")
+      .select("id, drive_file_id, filename")
+      .eq("gallery_id", galleryId)
+      .order("id")
+      .range(from, from + 999);
+    if (error) return false;
+    old.push(...data);
+    if (data.length < 1000) break;
+  }
+
+  // La misma foto es el mismo archivo o, si la volvieron a subir, el mismo nombre.
+  const rowFor = new Map<string, string>();
+  const byFile = new Map(old.map((o) => [o.drive_file_id, o.id]));
+  for (const img of images) {
+    const row = byFile.get(img.id);
+    if (row) rowFor.set(img.id, row);
+  }
+  const used = new Set(rowFor.values());
+  const byName = new Map(old.filter((o) => !used.has(o.id)).map((o) => [o.filename, o.id]));
+  for (const img of images) {
+    const row = byName.get(img.name);
+    if (!row || rowFor.has(img.id)) continue;
+    rowFor.set(img.id, row);
+    used.add(row);
+    byName.delete(img.name);
+  }
+
+  const rows = images.map((img, index) => ({
+    id: rowFor.get(img.id) ?? crypto.randomUUID(),
+    gallery_id: galleryId,
+    drive_file_id: img.id,
+    filename: img.name,
+    mime_type: img.mimeType,
+    thumbnail_url: img.thumbnailLink,
+    width: img.width,
+    height: img.height,
+    size_bytes: img.size,
+    order_index: index,
+  }));
+  if (rows.length) {
+    const { error } = await supabase.from("gallery_photos").upsert(rows, { onConflict: "id" });
+    if (error) return false;
+  }
+
+  // Se quitan las que ya no están en la carpeta, menos las que eligió el cliente.
+  const gone = old.filter((o) => !used.has(o.id)).map((o) => o.id);
+  for (let i = 0; i < gone.length; i += 100) {
+    const ids = gone.slice(i, i + 100);
+    const { data: chosen, error } = await supabase
+      .from("gallery_selection_items")
+      .select("gallery_photo_id")
+      .in("gallery_photo_id", ids);
+    if (error) return false;
+    const keep = new Set(chosen.map((c) => c.gallery_photo_id));
+    const remove = ids.filter((x) => !keep.has(x));
+    if (!remove.length) continue;
+    const { error: failed } = await supabase.from("gallery_photos").delete().in("id", remove);
+    if (failed) return false;
+  }
+  return true;
+}
+
 // Lee la carpeta de Drive y refresca la lista de fotos cacheadas.
 export async function syncGalleryPhotos(
   id: string,
@@ -164,25 +236,8 @@ export async function syncGalleryPhotos(
     return { error: msg, count: 0 };
   }
 
-  // Estrategia simple y consistente: reemplazamos el set de fotos cacheadas.
-  await supabase.from("gallery_photos").delete().eq("gallery_id", id);
-
-  if (images.length > 0) {
-    const rows = images.map((img, index) => ({
-      gallery_id: id,
-      drive_file_id: img.id,
-      filename: img.name,
-      mime_type: img.mimeType,
-      thumbnail_url: img.thumbnailLink,
-      width: img.width,
-      height: img.height,
-      size_bytes: img.size,
-      order_index: index,
-    }));
-    const { error } = await supabase.from("gallery_photos").insert(rows);
-    if (error) {
-      return { error: "Se leyó Drive pero no se pudieron guardar las fotos.", count: 0 };
-    }
+  if (!(await savePhotos(supabase, id, images))) {
+    return { error: "Se leyó Drive pero no se pudieron guardar las fotos.", count: 0 };
   }
 
   await supabase

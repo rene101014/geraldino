@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import type { Database } from "@/types/database.types";
+import { quoteStatusPatch } from "@/lib/data/quotes";
 import { generateGalleryToken } from "@/lib/galleries/token";
 import { quoteSchema, computeTotals } from "@/lib/validations/quotes";
 
@@ -134,11 +134,7 @@ export async function updateQuote(id: string, raw: unknown): Promise<QuoteFormSt
 
 export async function setQuoteStatus(id: string, status: string) {
   const supabase = await createClient();
-  const patch: Database["public"]["Tables"]["crm_quotes"]["Update"] = { status };
-  if (status === "enviada") patch.sent_at = new Date().toISOString();
-  if (status === "aceptada") patch.accepted_at = new Date().toISOString();
-  if (status === "rechazada") patch.rejected_at = new Date().toISOString();
-  await supabase.from("crm_quotes").update(patch).eq("id", id);
+  await supabase.from("crm_quotes").update(quoteStatusPatch(status)).eq("id", id);
   revalidatePath("/admin/cotizaciones");
   revalidatePath(`/admin/cotizaciones/${id}`);
 }

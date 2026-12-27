@@ -8,12 +8,8 @@ export { DRAFT_STATUS_LABELS } from "@/lib/mailing/shared";
 // o la IA gastan dinero o envían correos: nunca deben correr sin sesión, así
 // que no dependemos solo de RLS.
 export async function requireAdmin() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user || !(await isAdmin())) throw new Error("No autorizado");
-  return { supabase, user };
+  if (!(await isAdmin())) throw new Error("No autorizado");
+  return { supabase: await createClient() };
 }
 
 /** Solo URLs públicas de nuestro bucket "mailing" pueden ir al correo y a la IA. */

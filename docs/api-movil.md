@@ -7,7 +7,6 @@ el token sola (`ios/Geraldino/Session.swift`). Para "olvidé mi clave", la app a
 | Ruta | Qué hace |
 |---|---|
 | `GET /api/movil/yo` | Persona, rol y opciones para crear (cuentas, editores) |
-| `GET /api/movil/panel?to=/admin/…` | Solo admin: abre el panel web dentro de la app, con sesión propia |
 | `GET /api/movil/trabajos` | `{ jobs: [...] }`, solo los suyos |
 | `POST /api/movil/trabajos` | Camarógrafo: crea grabación. Cliente: solicita agenda |
 | `GET /api/movil/trabajos/:id` | Detalle, con `actions` y `upload` permitidos ahora |
@@ -43,3 +42,22 @@ Para subir, usar la `url` con PUT reanudable (`Content-Range`), igual que
 Swift nativo, sin librerías. Abrir `ios/Geraldino.xcodeproj`. Las pruebas de
 `GeraldinoUITests` se saltan si no se les pasa un servidor de prueba
 (`TEST_RUNNER_PRUEBA_API`, `TEST_RUNNER_PRUEBA_SUPABASE`); nunca usan producción.
+
+## Administrador
+
+Solo responden al rol `admin` (403 para los demás). Los formularios usan los
+mismos campos que la web. Los cambios van por `POST` con `action`.
+
+| Ruta | Qué hace |
+|---|---|
+| `GET /api/movil/opciones` | Clientes, servicios, camarógrafos y editores para los formularios |
+| `POST /api/movil/trabajos/[id]` | Editar una grabación |
+| `GET, POST /api/movil/crm` | Lista y crear cliente |
+| `GET, POST /api/movil/crm/[id]` | Ficha; `guardar`, `borrar` |
+| `POST /api/movil/proyectos` y `/[id]` | Crear; `guardar`, `estado`, `borrar`, `enlazar_galeria`, `soltar_galeria` |
+| `GET, POST /api/movil/cotizaciones` y `/[id]` | Lista, crear, ver; `guardar`, `estado`, `borrar`, `convertir` |
+| `GET, POST /api/movil/galerias` y `/[id]` | Lista, crear, ver; `guardar`, `estado`, `borrar`, `sincronizar` |
+| `GET /api/admin/drive/[archivo]?size=` | Foto de una galería |
+| `GET, POST /api/movil/mailing` y `/[id]` | Lista, crear, ver; `prueba`, `enviar`, `programar`, `borrar` |
+| `GET /api/movil/mailing/[id]/listas`, `/resultados` | Listas de Brevo y números del envío |
+| `POST /api/admin/mailing/[id]/chat` | Pedir el correo a la IA (respuesta por líneas) |

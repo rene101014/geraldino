@@ -25,10 +25,13 @@ struct GeraldinoApp: App {
                         Button("Salir") { session.signOut() }
                     }
                 case .signedIn(let me):
-                    if let panel = me.panel, !panel.isEmpty {
+                    if me.isAdmin {
                         TabView {
                             JobsView(me: me).tabItem { Label("Oficina", systemImage: "film.stack") }
-                            PanelView(items: panel).tabItem { Label("Panel", systemImage: "square.grid.2x2") }
+                            CRMView(me: me).tabItem { Label("CRM", systemImage: "person.2") }
+                            QuotesView(me: me).tabItem { Label("Cotizaciones", systemImage: "doc.text") }
+                            GalleriesView(me: me).tabItem { Label("Galerías", systemImage: "photo.on.rectangle") }
+                            MailsView(me: me).tabItem { Label("Mailing", systemImage: "envelope") }
                         }
                     } else {
                         JobsView(me: me)

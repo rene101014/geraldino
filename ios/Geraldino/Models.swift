@@ -15,10 +15,9 @@ struct Me: Decodable {
     let canCreate: Bool
     let accounts: [Option]
     let editors: [Option]
-    // Solo el administrador lo recibe.
-    let panel: [PanelItem]?
 
     var isClient: Bool { role == "cliente" }
+    var isAdmin: Bool { role == "admin" }
 }
 
 struct JobList: Decodable { let jobs: [Job] }
@@ -34,6 +33,9 @@ struct Job: Decodable, Identifiable, Hashable {
     let location: String?
     let dueDate: String?
     let late: Bool
+    // Solo los recibe el administrador.
+    let camera: String?
+    let editor: String?
 }
 
 struct JobFile: Decodable, Identifiable {
@@ -92,6 +94,21 @@ struct JobDetail: Decodable {
     let myEditors: [Option]
     let myEditorId: String?
     let history: [Event]
+    let edit: Edit?
+    let people: People?
+
+    struct Edit: Decodable {
+        let accountId: String?
+        let clientEmail: String?
+        let clientWhatsapp: String?
+        let cameraId: String?
+        let requiresApproval: Bool
+    }
+
+    struct People: Decodable {
+        let camera: String?
+        let editor: String?
+    }
 }
 
 struct ActionReply: Decodable {
