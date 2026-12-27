@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
-import { creditExpense, voidExpense, voidExpensePayment } from "@/app/finanzas/actions";
+import { creditExpense, setModifiedNcf, voidExpense, voidExpensePayment } from "@/app/finanzas/actions";
 import { PayExpenseForm } from "@/components/finanzas/pay-expense-form";
 import { SaveForm } from "@/components/finanzas/save-form";
 import { ActionButton } from "@/components/oficina/action-form";
@@ -42,6 +42,7 @@ export default async function ExpensePage({ params }: { params: Promise<{ id: st
 
   const facts = [
     ["Comprobante", e.ncf ?? "Sin comprobante: no va en el 606"],
+    ["Modifica a", e.modified_ncf],
     ["RNC o cédula", e.supplier_tax_id],
     ["Fecha", formatDate(e.issue_date)],
     ["Vence", e.balance > 0 ? formatDate(e.due_date) : null],
@@ -77,6 +78,14 @@ export default async function ExpensePage({ params }: { params: Promise<{ id: st
         </dl>
         <p className="mt-4 border-t border-border pt-3 text-right font-semibold tabular-nums">Total: {money(e.total)}</p>
       </section>
+
+      {!e.voided_at && !e.modified_ncf && /^(E33|B03)/.test(e.ncf ?? "") ? (
+        <Section title="Falta un dato de la nota de débito">
+          <SaveForm action={setModifiedNcf.bind(null, e.id)} submit="Guardar">
+            <Field id="modified_ncf" label="Comprobante que modifica" hint="Sale impreso en la nota. El 606 lo exige."><Input id="modified_ncf" name="ncf" required /></Field>
+          </SaveForm>
+        </Section>
+      ) : null}
 
       {payments.length ? (
         <Section title="Pagos">

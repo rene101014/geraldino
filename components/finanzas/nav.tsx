@@ -16,6 +16,7 @@ const GROUPS = [
     ["/finanzas/gastos", "Gastos"],
     ["/finanzas/pagos", "Por pagar"],
     ["/finanzas/suplidores", "Suplidores"],
+    ["/finanzas/606", "Reporte 606"],
   ]],
   ["Contabilidad", [
     ["/finanzas/diario", "Diario"],

@@ -17,6 +17,9 @@ import {
   type ExpenseDraft,
   type ExpensePaymentDraft,
 } from "@/lib/finanzas/validation";
+import { load606 } from "@/lib/finanzas/load";
+import { MONTH } from "@/lib/finanzas/shared";
+import { todayRD } from "@/lib/oficina/shared";
 import { createClient } from "@/lib/supabase/server";
 
 export type SaveState = { error?: string; ok?: string; id?: string };
@@ -284,4 +287,29 @@ export async function addMovement(fd: FormData): Promise<SaveState> {
     p_memo: text(fd, "memo").slice(0, 200),
   });
   return error ? explain(error) : saved("Movimiento anotado");
+}
+
+export async function setModifiedNcf(id: string, fd: FormData): Promise<SaveState> {
+  if (!(await isFinance())) return NO;
+  const { error } = await (await createClient()).rpc("set_modified_ncf", { p_id: id, p_ncf: text(fd, "ncf") });
+  return error ? explain(error) : saved("Comprobante anotado");
+}
+
+/** Guarda lo que se mandó a la DGII, para poder avisar si luego cambia. */
+export async function markSent606(month: string): Promise<SaveState> {
+  if (!(await isFinance())) return NO;
+  if (!MONTH.test(month) || month >= todayRD().slice(0, 7)) return { error: "Ese mes no ha terminado." };
+  const report = await load606(month);
+  if (!report.rncOk || report.problems.length) return { error: "Primero corrige lo que falta." };
+  const { error } = await (await createClient())
+    .from("dgii_reports")
+    .upsert({ period: `${month}-01`, content: report.content, sent_at: new Date().toISOString() });
+  return error ? FAILED : saved("Anotado como enviado");
+}
+
+export async function unmarkSent606(month: string): Promise<SaveState> {
+  if (!(await isFinance())) return NO;
+  if (!MONTH.test(month)) return FAILED;
+  const { error } = await (await createClient()).from("dgii_reports").delete().eq("period", `${month}-01`);
+  return error ? FAILED : saved("Ya no figura como enviado");
 }

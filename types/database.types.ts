@@ -606,6 +606,24 @@ export type Database = {
           }
         ]
       }
+      dgii_reports: {
+        Row: {
+          period: string
+          content: string
+          sent_at: string
+        }
+        Insert: {
+          period: string
+          content: string
+          sent_at?: string
+        }
+        Update: {
+          period?: string
+          content?: string
+          sent_at?: string
+        }
+        Relationships: []
+      }
       expenses: {
         Row: {
           id: string
@@ -632,6 +650,7 @@ export type Database = {
           balance: number
           balance_dop: number
           modifies_id: string | null
+          modified_ncf: string | null
           voided_at: string | null
           created_at: string
           updated_at: string
@@ -661,6 +680,7 @@ export type Database = {
           balance: number
           balance_dop: number
           modifies_id?: string | null
+          modified_ncf?: string | null
           voided_at?: string | null
           created_at?: string
           updated_at?: string
@@ -690,6 +710,7 @@ export type Database = {
           balance?: number
           balance_dop?: number
           modifies_id?: string | null
+          modified_ncf?: string | null
           voided_at?: string | null
           created_at?: string
           updated_at?: string
@@ -1877,6 +1898,8 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      report_606: { Args: { p_month: string }; Returns: Json }
+      set_modified_ncf: { Args: { p_id: string; p_ncf: string }; Returns: undefined }
       add_expense: { Args: { p: Json; p_payment: Json | null }; Returns: string }
       pay_expense: { Args: { p_expense: string; p: Json }; Returns: undefined }
       credit_expense: { Args: { p_expense: string; p_ncf: string; p_date: string; p_net: number; p_tax: number }; Returns: string }

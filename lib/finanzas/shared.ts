@@ -132,3 +132,6 @@ export function expenseState(e: Expense, today: string): string {
   if (e.balance === 0) return "Pagado";
   return e.due_date < today ? "Vencido" : "Por pagar";
 }
+
+/** Un mes como lo da `<input type="month">`: "2026-12". */
+export const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
