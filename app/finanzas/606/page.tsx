@@ -80,7 +80,7 @@ export default async function Report606Page({ searchParams }: { searchParams: Pr
           ))}
         </dl>
         {r.repeated ? <p className="mt-3 text-sm text-muted-foreground">Incluye {r.repeated} de meses anteriores, porque la retención se hizo en este.</p> : null}
-        {r.withoutNcf ? <p className="mt-3 text-sm text-muted-foreground">Quedan fuera {r.withoutNcf} gastos sin comprobante.</p> : null}
+        {r.withoutNcf ? <p className="mt-3 text-sm text-muted-foreground">{r.withoutNcf === 1 ? "Queda fuera 1 gasto" : `Quedan fuera ${r.withoutNcf} gastos`} sin comprobante.</p> : null}
       </section>
 
       {!r.count ? (
