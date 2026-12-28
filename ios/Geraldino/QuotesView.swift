@@ -51,7 +51,7 @@ private struct QuoteList: Decodable { let quotes: [Quote] }
 
 struct QuotesView: View {
     let me: Me
-    @State private var path: [Route] = []
+    @State private var opened: Route?
     @State private var search = ""
     @State private var creating = false
 
@@ -61,30 +61,28 @@ struct QuotesView: View {
     ]
 
     var body: some View {
-        NavigationStack(path: $path) {
-            Remote<QuoteList, _>(path: "api/movil/cotizaciones") { list in
-                let found = list.quotes.filter { $0.title.matches(search) || ($0.clientName ?? "").matches(search) || $0.number.matches(search) }
-                if found.isEmpty {
-                    Text(list.quotes.isEmpty ? "Todavía no hay cotizaciones." : "Sin resultados.").foregroundStyle(.secondary)
-                }
-                ForEach(Self.sections, id: \.0) { status, title in
-                    let group = found.filter { $0.status == status }
-                    if !group.isEmpty {
-                        Section(title) {
-                            ForEach(group) { quote in
-                                NavigationLink(value: Route.quote(quote.id)) { QuoteRow(quote: quote, showClient: true) }
-                            }
+        Remote<QuoteList, _>(path: "api/movil/cotizaciones") { list in
+            let found = list.quotes.filter { $0.title.matches(search) || ($0.clientName ?? "").matches(search) || $0.number.matches(search) }
+            if found.isEmpty {
+                Text(list.quotes.isEmpty ? "Todavía no hay cotizaciones." : "Sin resultados.").foregroundStyle(.secondary)
+            }
+            ForEach(Self.sections, id: \.0) { status, title in
+                let group = found.filter { $0.status == status }
+                if !group.isEmpty {
+                    Section(title) {
+                        ForEach(group) { quote in
+                            NavigationLink(value: Route.quote(quote.id)) { QuoteRow(quote: quote, showClient: true) }
                         }
                     }
                 }
             }
-            .searchable(text: $search, prompt: "Buscar cotización")
-            .navigationTitle("Cotizaciones")
-            .modifier(RouteDestinations(me: me))
-            .toolbar { Button("Nueva cotización", systemImage: "plus") { creating = true } }
-            .sheet(isPresented: $creating) {
-                WithChoices { QuoteForm(choices: $0, quote: nil, account: nil) { path = [.quote($0)] } }
-            }
+        }
+        .searchable(text: $search, prompt: "Buscar cotización")
+        .navigationTitle("Cotizaciones")
+        .navigationDestination(item: $opened) { RouteScreen(route: $0, me: me) }
+        .toolbar { Button("Nueva cotización", systemImage: "plus") { creating = true } }
+        .sheet(isPresented: $creating) {
+            WithChoices { QuoteForm(choices: $0, quote: nil, account: nil) { opened = .quote($0) } }
         }
     }
 }

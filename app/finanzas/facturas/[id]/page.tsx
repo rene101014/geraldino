@@ -12,9 +12,8 @@ import { Section } from "@/components/oficina/job-parts";
 import { Input } from "@/components/ui/input";
 import { formatMoney } from "@/lib/data/crm";
 import { unwrap } from "@/lib/data/fetch-or-throw";
-import { invoiceFormData } from "@/lib/finanzas/load";
+import { draftOf, invoiceFormData } from "@/lib/finanzas/load";
 import { formatDate, DEPOSIT_ACCOUNTS, invoiceState } from "@/lib/finanzas/shared";
-import type { Draft } from "@/lib/finanzas/validation";
 import { todayRD } from "@/lib/oficina/shared";
 import { createClient } from "@/lib/supabase/server";
 
@@ -31,29 +30,11 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
   );
 
   if (i.status === "borrador") {
-    const initial: Draft = {
-      account_id: i.account_id ?? "",
-      quote_id: i.quote_id,
-      ecf_type: i.ecf_type as Draft["ecf_type"],
-      currency: i.currency as Draft["currency"],
-      exchange_rate: i.currency === "USD" ? String(i.exchange_rate) : "",
-      issue_date: i.issue_date,
-      credit_days: i.credit_days,
-      discount: i.discount ? String(i.discount) : "",
-      notes: i.notes ?? "",
-      lines: lines.map((l) => ({
-        service_id: l.service_id ?? "",
-        description: l.description,
-        quantity: String(l.quantity),
-        unit_price: String(l.unit_price),
-        taxable: l.taxable,
-      })),
-    };
     return (
       <div className="max-w-3xl space-y-6">
         {back}
         <h1 className="font-heading text-2xl font-semibold tracking-tight">Borrador de factura</h1>
-        <InvoiceForm key={i.updated_at} id={i.id} initial={initial} data={await invoiceFormData()} />
+        <InvoiceForm key={i.updated_at} id={i.id} initial={draftOf(i, lines)} data={await invoiceFormData()} />
       </div>
     );
   }

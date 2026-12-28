@@ -61,3 +61,19 @@ mismos campos que la web. Los cambios van por `POST` con `action`.
 | `GET, POST /api/movil/mailing` y `/[id]` | Lista, crear, ver; `prueba`, `enviar`, `programar`, `borrar` |
 | `GET /api/movil/mailing/[id]/listas`, `/resultados` | Listas de Brevo y números del envío |
 | `POST /api/admin/mailing/[id]/chat` | Pedir el correo a la IA (respuesta por líneas) |
+
+## Finanzas
+
+Para los roles `admin` y `finanzas`. Usan las mismas acciones que la web; los
+montos se mandan como texto. En la app, el rol `finanzas` solo ve esta parte.
+
+| Ruta (`/api/movil/finanzas…`) | Qué hace |
+|---|---|
+| `GET /` | Por cobrar y por pagar, por moneda, con lo vencido |
+| `GET /opciones` | Listas para los formularios, con las tasas de retención |
+| `GET, POST /facturas` y `/[id]` | Lista, crear borrador, ver; `guardar`, `emitir`, `borrar`, `cobrar`, `anular_cobro`, `comprobante` |
+| `GET, POST /gastos` y `/[id]` | Lista, registrar (con su pago si ya se hizo), ver; `pagar`, `anular_pago`, `anular` |
+| `GET, POST /suplidores`, `POST /suplidores/[id]` | Lista, crear, editar |
+| `GET, POST /606/[AAAA-MM]` | Resumen y archivo del mes; `enviado`, `no_enviado` |
+
+Solo en la web: notas de crédito, diario, cuentas, precios y datos de la empresa.

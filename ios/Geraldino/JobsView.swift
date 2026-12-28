@@ -41,17 +41,7 @@ struct JobsView: View {
             .navigationTitle(title)
             .navigationDestination(for: String.self) { JobDetailView(id: $0, me: me) }
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Menu {
-                        Section("\(me.name), \(me.roleLabel.lowercased())") {
-                            Button("Salir", systemImage: "rectangle.portrait.and.arrow.right") {
-                                session.signOut()
-                            }
-                        }
-                    } label: {
-                        Label("Cuenta", systemImage: "person.crop.circle")
-                    }
-                }
+                ToolbarItem(placement: .topBarLeading) { AccountMenu(me: me) }
                 if me.canCreate {
                     ToolbarItem(placement: .primaryAction) {
                         Button(createLabel, systemImage: me.isClient ? "calendar.badge.plus" : "plus") {
@@ -220,5 +210,20 @@ private struct Search: ViewModifier {
 
     func body(content: Content) -> some View {
         if active { content.searchable(text: $text, prompt: "Buscar trabajo") } else { content }
+    }
+}
+
+struct AccountMenu: View {
+    let me: Me
+    @Environment(Session.self) private var session
+
+    var body: some View {
+        Menu {
+            Section("\(me.name), \(me.roleLabel.lowercased())") {
+                Button("Salir", systemImage: "rectangle.portrait.and.arrow.right") { session.signOut() }
+            }
+        } label: {
+            Label("Cuenta", systemImage: "person.crop.circle")
+        }
     }
 }

@@ -176,8 +176,8 @@ struct StatusTag: View {
 
     private var color: Color {
         switch status {
-        case "aceptada", "active", "activo", "entregado": .green
-        case "rechazada", "vencida", "cancelado": .red
+        case "aceptada", "active", "activo", "entregado", "Saldada", "Pagado": .green
+        case "rechazada", "vencida", "cancelado", "Vencida", "Vencido": .red
         case "enviada", "submitted", "en_progreso", "programada", "en_revision", "solicitado": .accentColor
         default: .secondary
         }
@@ -199,6 +199,24 @@ enum Money {
     static func plain(_ amount: Double) -> String {
         amount.formatted(.number.grouping(.never).precision(.fractionLength(0...2)).locale(Locale(identifier: "en_US")))
     }
+}
+
+// Un monto: se escribe a la derecha, con el teclado de números.
+struct AmountField: View {
+    let label: String
+    var prompt = "0"
+    @Binding var text: String
+
+    var body: some View {
+        LabeledContent(label) {
+            TextField(prompt, text: $text).keyboardType(.decimalPad).multilineTextAlignment(.trailing)
+        }
+    }
+}
+
+extension Encodable {
+    // Para mandar un borrador completo dentro de una petición.
+    func json() throws -> Any { try JSONSerialization.jsonObject(with: JSONEncoder().encode(self)) }
 }
 
 extension String {

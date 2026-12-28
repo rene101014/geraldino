@@ -6,23 +6,27 @@ import { NO_PERMISSION } from "@/lib/oficina/shared";
 type Db = Awaited<ReturnType<typeof createClient>>;
 type Body = Record<string, unknown> & { action?: unknown };
 // En las rutas sin [id], Next entrega `params` vacío.
-type Context = { params: Promise<{ id?: string } | undefined> };
+type Context = { params: Promise<{ id?: string; mes?: string } | undefined> };
 
 export class NotFound extends Error {}
 
-// Rutas de la app solo para el administrador. `db` lleva la sesión de la app,
+// Rutas de la app según el rol. `db` lleva la sesión de la app,
 // así que las reglas de la base de datos también se aplican.
-export function adminRoute(run: (ctx: { db: Db; id: string; body: Body }) => Promise<unknown>) {
+type Run = (ctx: { db: Db; id: string; mes: string; body: Body }) => Promise<unknown>;
+export const adminRoute = (run: Run) => roleRoute(["admin"], run);
+export const financeRoute = (run: Run) => roleRoute(["admin", "finanzas"], run);
+
+function roleRoute(roles: string[], run: Run) {
   return async (request: Request, { params }: Context) => {
     const me = await appMember(request);
     if (!me) return noSession();
-    if (me.role !== "admin") return fail(NO_PERMISSION, 403);
-    const id = (await params)?.id ?? "";
+    if (!roles.includes(me.role)) return fail(NO_PERMISSION, 403);
+    const { id = "", mes = "" } = (await params) ?? {};
     if (id && !/^[0-9a-f-]{36}$/i.test(id)) return fail("Eso ya no existe.", 404);
     const body = request.method === "GET" ? {} : await request.json().catch(() => null);
     if (!body || typeof body !== "object" || Array.isArray(body)) return fail("Datos inválidos.", 400);
     try {
-      const result = await run({ db: await createClient(), id, body: body as Body });
+      const result = await run({ db: await createClient(), id, mes, body: body as Body });
       return result instanceof Response ? result : NextResponse.json(result);
     } catch (e) {
       if (e instanceof NotFound) return fail("Eso ya no existe.", 404);
@@ -56,7 +60,7 @@ export async function changed(query: Query<{ id: string }[] | null>) {
 }
 
 // Respuesta de las acciones que comparte con la web.
-export const result = (r: { error: string | null; id?: string }) =>
+export const result = (r: { error?: string | null; id?: string }) =>
   r.error ? fail(r.error, 422) : { ok: true, id: r.id ?? null };
 
 export const options = (labels: Record<string, string>) =>

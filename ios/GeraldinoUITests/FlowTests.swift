@@ -138,8 +138,8 @@ final class FlowTests: XCTestCase {
         shot("11-admin-entregado")
     }
 
-    private func section(_ name: String) {
-        open(as: "admin")
+    private func section(_ name: String, as user: String = "admin") {
+        open(as: user)
         XCTAssert(app.tabBars.buttons[name].waitForExistence(timeout: 20))
         sleep(1) // el aviso de guardar clave termina de cerrarse
         app.tabBars.buttons[name].tap()
@@ -174,7 +174,8 @@ final class FlowTests: XCTestCase {
     }
 
     func testCotizaciones() {
-        section("Cotizaciones")
+        section("Finanzas")
+        tap("Cotizaciones")
         see("Paquete anual")
         shot("22-cotizaciones")
         app.navigationBars.buttons["Nueva cotización"].tap()
@@ -269,6 +270,111 @@ final class FlowTests: XCTestCase {
     }
 
     // Un camarógrafo no recibe las secciones del administrador.
+    private func choose(_ picker: String, _ option: String, line: UInt = #line) {
+        let button = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", picker)).firstMatch
+        for _ in 0..<4 where !(button.exists && button.isHittable) { app.swipeUp() }
+        XCTAssert(button.waitForExistence(timeout: 5), "No hay selector: \(picker)", line: line)
+        button.tap()
+        let item = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", option)).allElementsBoundByIndex.last { $0.isHittable }
+            ?? app.buttons.matching(NSPredicate(format: "label CONTAINS %@", option)).firstMatch
+        XCTAssert(item.waitForExistence(timeout: 5), "No hay opción: \(option)", line: line)
+        item.tap()
+    }
+
+    private func save() { app.navigationBars.buttons["Guardar"].tap() }
+
+    // Usa la base de prueba de finanzas: rene (admin) y fin (finanzas).
+    func testFinanzas1Ventas() {
+        section("Finanzas", as: "rene")
+        see("Nadie debe nada.")
+        shot("40-finanzas")
+        tap("Facturas")
+        see("Todavía no hay facturas.")
+        app.navigationBars.buttons["Nueva factura"].tap()
+        XCTAssert(app.navigationBars["Nueva factura"].waitForExistence(timeout: 15))
+        choose("Cliente", "EAB Social")
+        write("Descripción", "Video de boda")
+        write("Precio", "10000")
+        shot("41-factura-nueva")
+        save()
+        see("Emitir factura")
+        see("11,800.00")
+        tap("Emitir factura")
+        app.buttons["Emitir"].firstMatch.tap()
+        // Sin razón social el servidor no la deja salir como crédito fiscal.
+        see("exige razón social")
+        shot("42-factura-motivo")
+        dismissKeyboardAndAlert()
+        tap("Editar borrador")
+        XCTAssert(app.navigationBars["Editar borrador"].waitForExistence(timeout: 15))
+        choose("Comprobante", "Consumo")
+        save()
+        sleep(2)
+        tap("Emitir factura")
+        app.buttons["Emitir"].firstMatch.tap()
+        see("FAC-000001")
+        tap("Registrar cobro")
+        XCTAssert(app.navigationBars["Registrar cobro"].waitForExistence(timeout: 15))
+        save()
+        see("Saldada")
+        shot("43-factura-cobrada")
+        for _ in 0..<3 where !app.buttons["Anular"].exists { app.swipeUp() }
+        app.buttons["Anular"].firstMatch.tap()
+        see("El monto vuelve a quedar pendiente.")
+        app.buttons["Sí, anular"].firstMatch.tap()
+        see("Anulado")
+    }
+
+    func testFinanzas2Compras() {
+        open(as: "fin")
+        see("Por cobrar")
+        sleep(1)
+        XCTAssertFalse(app.tabBars.firstMatch.exists)
+        XCTAssertFalse(app.buttons["Cotizaciones"].exists)
+        tap("Suplidores")
+        see("Agrega aquí")
+        app.navigationBars.buttons["Nuevo suplidor"].tap()
+        XCTAssert(app.textFields["Nombre o razón social"].waitForExistence(timeout: 15))
+        write("Nombre o razón social", "Cesar Camara")
+        choose("Qué es", "Persona")
+        write("RNC o cédula", "00111111111")
+        choose("Cuenta de siempre", "5101")
+        shot("44-suplidor")
+        save()
+        see("Cesar Camara")
+        app.navigationBars.buttons.firstMatch.tap()
+        tap("Gastos")
+        see("Todavía no hay gastos.")
+        app.navigationBars.buttons["Registrar gasto"].tap()
+        XCTAssert(app.textFields["Qué se compró"].waitForExistence(timeout: 15))
+        choose("Suplidor", "Cesar")
+        write("Qué se compró", "Grabar boda")
+        write("Comprobante (NCF)", "E310000000009")
+        write("Servicios, sin ITBIS", "10000")
+        tap("Poner el 18%")
+        shot("45-gasto-nuevo")
+        save()
+        see("GAS-000001")
+        tap("Registrar pago")
+        XCTAssert(app.navigationBars["Registrar pago"].waitForExistence(timeout: 15))
+        XCTAssertFalse(app.navigationBars.buttons["Guardar"].isEnabled, "Deja pagar sin decidir la retención")
+        choose("Retención", "Honorarios")
+        XCTAssertEqual(app.textFields["ISR retenido"].value as? String, "1500")
+        XCTAssertEqual(app.textFields["Monto pagado"].value as? String, "8500")
+        shot("46-pago")
+        save()
+        see("Pagado")
+        shot("47-gasto-pagado")
+        app.navigationBars.buttons.firstMatch.tap()
+        see("Grabar boda")
+        app.navigationBars.buttons.firstMatch.tap()
+        tap("Reporte 606")
+        see("Falta el RNC")
+        app.buttons["Mes siguiente"].tap()
+        see("RD$1,500.00")
+        shot("48-606")
+    }
+
     func test8SinSecciones() {
         open(as: "cam")
         see("Tus grabaciones")
