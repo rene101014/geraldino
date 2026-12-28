@@ -18,6 +18,7 @@ struct Me: Decodable {
 
     var isClient: Bool { role == "cliente" }
     var isAdmin: Bool { role == "admin" }
+    var isFinance: Bool { role == "finanzas" }
 }
 
 struct JobList: Decodable { let jobs: [Job] }
@@ -131,6 +132,7 @@ enum Day {
     private static let iso = "yyyy-MM-dd"
     private static let parser = formatter(iso)
     private static let long = formatter("EEEE, d 'de' MMMM")
+    private static let withYear = formatter("d 'de' MMMM 'de' yyyy")
 
     static func date(_ text: String) -> Date? { parser.date(from: text) }
     static func text(_ date: Date) -> String { parser.string(from: date) }
@@ -139,6 +141,8 @@ enum Day {
         guard let date = date(text) else { return text }
         if Calendar.current.isDateInToday(date) { return "Hoy" }
         if Calendar.current.isDateInTomorrow(date) { return "Mañana" }
+        // De otro año, el año importa más que el día de la semana.
+        guard Calendar.current.isDate(date, equalTo: .now, toGranularity: .year) else { return withYear.string(from: date) }
         let label = long.string(from: date)
         return label.prefix(1).uppercased() + label.dropFirst()
     }

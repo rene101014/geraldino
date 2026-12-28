@@ -1,4 +1,6 @@
 import { unwrap } from "@/lib/data/fetch-or-throw";
+import type { Invoice, InvoiceLine } from "@/lib/finanzas/shared";
+import type { Draft } from "@/lib/finanzas/validation";
 import { build606, type Purchase } from "@/lib/finanzas/dgii606";
 import { createClient } from "@/lib/supabase/server";
 
@@ -34,3 +36,23 @@ export async function load606(month: string) {
   ]);
   return build606(unwrap(company, "los datos de la empresa")!.rnc, month, unwrap(rows, "las compras") as unknown as Purchase[]);
 }
+
+/** Un borrador guardado, como lo espera el formulario. */
+export const draftOf = (i: Invoice, lines: InvoiceLine[]): Draft => ({
+  account_id: i.account_id ?? "",
+  quote_id: i.quote_id,
+  ecf_type: i.ecf_type as Draft["ecf_type"],
+  currency: i.currency as Draft["currency"],
+  exchange_rate: i.currency === "USD" ? String(i.exchange_rate) : "",
+  issue_date: i.issue_date,
+  credit_days: i.credit_days,
+  discount: i.discount ? String(i.discount) : "",
+  notes: i.notes ?? "",
+  lines: lines.map((l) => ({
+    service_id: l.service_id ?? "",
+    description: l.description,
+    quantity: String(l.quantity),
+    unit_price: String(l.unit_price),
+    taxable: l.taxable,
+  })),
+});

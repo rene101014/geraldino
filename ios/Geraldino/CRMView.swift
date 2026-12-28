@@ -60,20 +60,35 @@ private struct AccountList: Decodable { let accounts: [Account] }
 // Destinos a los que se llega desde la ficha de un cliente.
 enum Route: Hashable {
     case account(String), quote(String), gallery(String), job(String), mail(String)
+    case quotes, invoices, invoice(String), expenses, expense(String), suppliers, report606
 }
 
 struct RouteDestinations: ViewModifier {
     let me: Me
 
     func body(content: Content) -> some View {
-        content.navigationDestination(for: Route.self) { route in
-            switch route {
-            case .account(let id): AccountView(id: id)
-            case .quote(let id): QuoteView(id: id)
-            case .gallery(let id): GalleryView(id: id)
-            case .mail(let id): MailView(id: id)
-            case .job(let id): JobDetailView(id: id, me: me)
-            }
+        content.navigationDestination(for: Route.self) { RouteScreen(route: $0, me: me) }
+    }
+}
+
+struct RouteScreen: View {
+    let route: Route
+    let me: Me
+
+    var body: some View {
+        switch route {
+        case .account(let id): AccountView(id: id)
+        case .quote(let id): QuoteView(id: id)
+        case .gallery(let id): GalleryView(id: id)
+        case .mail(let id): MailView(id: id)
+        case .job(let id): JobDetailView(id: id, me: me)
+        case .quotes: QuotesView(me: me)
+        case .invoices: InvoicesView(me: me)
+        case .invoice(let id): InvoiceView(id: id)
+        case .expenses: ExpensesView(me: me)
+        case .expense(let id): ExpenseView(id: id)
+        case .suppliers: SuppliersView()
+        case .report606: Report606View()
         }
     }
 }

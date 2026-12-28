@@ -29,10 +29,12 @@ struct GeraldinoApp: App {
                         TabView {
                             JobsView(me: me).tabItem { Label("Oficina", systemImage: "film.stack") }
                             CRMView(me: me).tabItem { Label("CRM", systemImage: "person.2") }
-                            QuotesView(me: me).tabItem { Label("Cotizaciones", systemImage: "doc.text") }
+                            FinanceView(me: me).tabItem { Label("Finanzas", systemImage: "banknote") }
                             GalleriesView(me: me).tabItem { Label("Galerías", systemImage: "photo.on.rectangle") }
                             MailsView(me: me).tabItem { Label("Mailing", systemImage: "envelope") }
                         }
+                    } else if me.isFinance {
+                        FinanceView(me: me)
                     } else {
                         JobsView(me: me)
                     }
