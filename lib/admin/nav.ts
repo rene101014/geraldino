@@ -12,6 +12,7 @@ export const ADMIN_NAV = [
   { href: "/admin/galerias", label: "Galerías" },
   { href: "/admin/leads", label: "Mensajes" },
   { href: "/admin/mailing", label: "Mailing" },
+  { href: "/admin/eventos/cielo", label: "Cielo" },
 ] as const;
 
 export type AdminHref = (typeof ADMIN_NAV)[number]["href"];

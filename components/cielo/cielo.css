@@ -1,0 +1,96 @@
+/* Estilos originales de Cielo.html, limitados a .cielo para no afectar el resto del sitio. */
+.cielo, .cielo * { box-sizing:border-box }
+.cielo { background:#100f0e;color:#f7f0e4;font:15px system-ui;margin:0;--gold:#eac490;--line:#3c352e }
+.cielo main { max-width:1190px;margin:auto;padding:20px }
+.cielo header { background:linear-gradient(90deg,#100f0efa 5%,#100f0ec9 38%,transparent 90%),var(--portada) right 11%/cover;border-radius:18px;padding:28px;border:1px solid var(--line) }
+.cielo h1, .cielo h2, .cielo p { margin:0 0 10px }
+.cielo h1 { font:clamp(31px,5vw,57px) Georgia;margin:8px 0 }
+.cielo h2 { font:28px Georgia }
+.cielo small, .cielo footer, .cielo label { color:#c7bcaf;font-size:13px }
+.cielo strong { color:var(--gold);font-size:12px;letter-spacing:2px }
+.cielo section, .cielo article, .cielo dialog { border:1px solid var(--line);background:#1b1917;border-radius:16px;padding:18px;color:inherit;min-width:0 }
+.cielo .grid, .cielo .c-stats { display:grid;grid-template-columns:1.4fr 1fr;gap:14px }
+.cielo .c-stats { grid-template-columns:repeat(4,1fr);margin:16px 0 }
+.cielo b { display:block;font-size:clamp(17px,2vw,25px);margin-top:5px;font-weight:550;font-variant-numeric:tabular-nums }
+.cielo .row, .cielo footer { display:flex;align-items:center;gap:8px;flex-wrap:wrap }
+.cielo .between, .cielo footer { justify-content:space-between }
+.cielo button, .cielo input, .cielo select, .cielo textarea, .cielo a { font:inherit;color:inherit;border:1px solid #494139;background:#26221e;border-radius:9px;padding:10px 12px;min-width:0 }
+.cielo button, .cielo a { cursor:pointer;text-decoration:none }
+.cielo button:hover, .cielo a:hover { border-color:var(--gold) }
+.cielo .on { background:var(--gold);color:#201708;font-weight:650 }
+.cielo .c-map { position:relative;overflow:hidden;border-radius:12px;margin:15px 0;isolation:isolate }
+.cielo .c-map img { position:absolute;z-index:-1;max-width:none }
+.cielo .dot { position:absolute;transform:translate(-50%,-50%);border-radius:50%;padding:0;width:8%;aspect-ratio:1;font-weight:750;color:#161510;font-size:clamp(12px,1.5vw,19px);border:2px solid #17130f;box-shadow:0 0 0 1px #fff7 }
+.cielo .dot:hover { outline:3px solid white }
+.cielo .s0 { background:#91dfbb }
+.cielo .s1 { background:#f9d583 }
+.cielo .s2 { background:#ff9975 }
+.cielo .s3 { background:#98c8ff }
+.cielo i { width:10px;height:10px;display:inline-block;border-radius:50%;margin-right:5px }
+.cielo .c-list { max-height:590px;overflow:auto;margin-top:10px }
+.cielo .item { width:100%;text-align:left;display:grid;grid-template-columns:35px 1fr auto;align-items:center;background:none;border:none;border-bottom:1px solid var(--line);border-radius:0;padding:13px 3px;gap:8px;overflow-wrap:anywhere }
+.cielo .item:hover { background:#282420 }
+.cielo .num { color:#161510;text-align:center;padding:6px;border-radius:8px;font-weight:700 }
+.cielo .right { text-align:right;font-size:13px }
+.cielo input, .cielo textarea, .cielo select { width:100%;margin:5px 0 10px;color:#fff }
+.cielo label { display:block;flex:1 }
+.cielo dialog { width:min(490px,96vw);max-height:94dvh }
+.cielo dialog::backdrop { background:#000b }
+.cielo hr { border:0;border-top:1px solid var(--line);margin:18px 0 }
+.cielo .danger { color:#ffac99 }
+.cielo footer { padding:18px 0 }
+.cielo .c-q { flex:1;min-width:130px }
+.cielo .c-filter { width:auto }
+.cielo .log { padding:10px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere }
+.cielo .c-legend { gap:12px }
+.cielo .c-legend small { color:#eee }
+.cielo button:disabled { opacity:.5 }
+@media(max-width:800px) {
+.cielo .grid { grid-template-columns:1fr }
+.cielo .c-stats { grid-template-columns:1fr 1fr;gap:8px }
+.cielo main { padding:10px }
+.cielo article, .cielo section, .cielo header { padding:12px }
+.cielo header { background-position:center,center top }
+.cielo button { padding:10px }
+.cielo .c-list { max-height:none }
+.cielo input, .cielo select { font-size:16px }
+}
+.cielo label { min-width:0 }
+.cielo .c-bill, .cielo .c-extras { background:#2c261f;padding:12px;border-radius:10px;margin:0 0 14px;color:var(--gold);font-variant-numeric:tabular-nums }
+.cielo .c-bill { line-height:1.7 }
+.cielo .c-bill b { font-size:19px }
+.cielo .c-map.roof:after { content:"ROOFTOP · 14 MESAS";position:absolute;inset:47% 0 23% 49%;background:#050404;display:grid;place-items:center;color:var(--gold);font:clamp(10px,1.4vw,17px) Georgia;letter-spacing:1px }
+.cielo dialog { width:min(540px,96vw) }
+.cielo textarea { height:44px }
+.cielo .c-stools { margin-bottom:16px }
+.cielo .c-summary { color:var(--gold);padding:8px 0 }
+.cielo .c-stoolList { max-height:280px;overflow:auto }
+.cielo .methods { display:flex;gap:5px;margin:7px 0 12px }
+.cielo .methods label { border:1px solid var(--line);border-radius:8px;text-align:center;padding:10px 0;cursor:pointer;font-size:clamp(11px,3vw,14px) }
+.cielo .methods input { width:auto;margin:0 3px;accent-color:#ce994d }
+.cielo .methods label:has(:checked) { background:#493a27;border-color:var(--gold);color:white }
+.cielo .c-stoolList .item { grid-template-columns:auto 1fr auto }
+.cielo .tier label:first-child { flex:0.55 }
+.cielo .tier label { align-self:flex-end }
+.cielo .tier { align-items:center }
+.cielo .tier .remove { font-size:13px;padding:8px }
+.cielo [type=hidden] { display:none }
+
+/* Adiciones de la versión multiusuario */
+.cielo { min-height: 100dvh; --background: #100f0e; --foreground: #f7f0e4; }
+.cielo dialog { margin: auto; overflow: auto; }
+.cielo dialog h2 { margin: 0; }
+.cielo button { touch-action: manipulation; }
+.cielo .dot { cursor: pointer; }
+.cielo :focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.cielo .aviso { background: #493a27; border: 1px solid var(--gold); border-radius: 10px; padding: 10px 12px; margin: 10px 0; }
+.cielo .aviso.error { background: #3a1f1a; border-color: #ffac99; }
+.cielo .estado i { background: #91dfbb; }
+.cielo .estado.mal i { background: #ff9975; }
+.cielo .anulado { text-decoration: line-through; opacity: .65; }
+.cielo .ancho { width: 100%; }
+.cielo .paso button { min-width: 48px; min-height: 44px; }
+.cielo .paso b { margin: 0; min-width: 90px; text-align: center; }
+.cielo .finanzas { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px 16px; }
+.cielo .finanzas span small { display: block; }
+@media (max-width: 800px) { .cielo .finanzas { grid-template-columns: 1fr 1fr; } }

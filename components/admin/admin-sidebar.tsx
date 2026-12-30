@@ -16,6 +16,7 @@ import {
   ReceiptText,
   Landmark,
   Clapperboard,
+  Wine,
   LogOut,
   type LucideIcon,
 } from "lucide-react";
@@ -37,6 +38,7 @@ const ICONS: Record<AdminHref, LucideIcon> = {
   "/admin/galerias": Camera,
   "/admin/leads": Inbox,
   "/admin/mailing": Mail,
+  "/admin/eventos/cielo": Wine,
 };
 
 export function AdminSidebar() {
