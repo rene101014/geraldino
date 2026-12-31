@@ -7,6 +7,7 @@ import { aCentavos, desglose, dinero, etiqueta, fechaHora, METODOS } from "@/lib
 
 type Props = {
   mesa?: Mesa;
+  boleta?: boolean;
   /** Versión que se está editando. */
   venta?: Venta;
   /** La misma venta según el último dato sincronizado. */
@@ -16,7 +17,7 @@ type Props = {
   alRefrescar: () => Promise<void>;
 };
 
-export function Formulario({ mesa, venta, actual, alTerminar, alCambiar, alRefrescar }: Props) {
+export function Formulario({ mesa, boleta, venta, actual, alTerminar, alCambiar, alRefrescar }: Props) {
   const [precio, setPrecio] = useState(String((venta?.base_cents ?? mesa?.precio_cents ?? 0) / 100));
   const [lineas, setLineas] = useState(
     venta?.lineas.length
@@ -65,7 +66,8 @@ export function Formulario({ mesa, venta, actual, alTerminar, alCambiar, alRefre
   const pago = aCentavos(monto);
   const saldo = total - pagado - pago;
   const cupo = mesa ? 8 + (venta?.extra_cantidad ?? 0) : grupos.reduce((a, g) => a + g.cantidad, 0);
-  const id = mesa?.id ?? (venta ? etiqueta(venta) : "Taburetes");
+  const id = mesa?.id ?? (venta ? etiqueta(venta) : boleta ? "Boletas" : "Taburetes");
+  const unidad = (n: number) => (boleta ? "boleta" : "taburete") + (n === 1 ? "" : "s");
   const vieja = venta && (!actual || actual.version !== venta.version);
   const dentro = actual?.dentro ?? venta?.dentro ?? 0;
   const reservado = actual?.personas ?? venta?.personas ?? 0;
@@ -86,6 +88,7 @@ export function Formulario({ mesa, venta, actual, alTerminar, alCambiar, alRefre
         p_datos: {
           venta_id: venta?.id ?? null,
           mesa_id: mesa?.id ?? null,
+          ...(boleta ? { tipo: "boleta" } : {}),
           version: venta?.version ?? null,
           nombre, telefono, nota,
           ...(mesa ? { personas: Number(personas), base_cents: base } : { lineas: grupos }),
@@ -189,11 +192,11 @@ export function Formulario({ mesa, venta, actual, alTerminar, alCambiar, alRefre
           <b className={saldo < 0 ? "danger" : ""}>
             {saldo < 0 ? "Exceso de pago " : "Saldo pendiente "}{dinero(Math.abs(saldo))}
           </b>
-          <small>{mesa ? `Capacidad · ${cupo} personas` : `${cupo} ${cupo === 1 ? "taburete" : "taburetes"} · ${desglose(grupos)}`}</small>
+          <small>{mesa ? `Capacidad · ${cupo} personas` : `${cupo} ${unidad(cupo)} · ${desglose(grupos)}`}</small>
         </div>
 
         <div className="row">
-          <label>Cliente
+          <label>{boleta ? "Comprador" : "Cliente"}
             <input required maxLength={100} autoComplete="off" value={nombre} onChange={(e) => setNombre(e.target.value)} />
           </label>
           <label>Teléfono
@@ -267,16 +270,18 @@ export function Formulario({ mesa, venta, actual, alTerminar, alCambiar, alRefre
         <>
           <hr />
           <button type="button" className="danger" disabled={ocupado} onClick={() => {
-            const motivo = pedirMotivo(`Motivo para cancelar la reserva de ${venta.nombre} y liberar ${id}`);
+            const motivo = pedirMotivo(boleta
+              ? `Motivo para cancelar las boletas de ${venta.nombre}`
+              : `Motivo para cancelar la reserva de ${venta.nombre} y liberar ${id}`);
             if (motivo) {
               void ejecutar(`cancelar${motivo}`, async (op) => {
                 await llamar("cielo_cancelar_venta", {
                   p_op: op, p_venta: venta.id, p_version: venta.version, p_motivo: motivo,
                 });
-                await alTerminar(`${id}: reserva cancelada.`);
+                await alTerminar(`${id}: ${boleta ? "venta" : "reserva"} cancelada.`);
               });
             }
-          }}>Cancelar reserva</button>
+          }}>{boleta ? "Cancelar venta" : "Cancelar reserva"}</button>
         </>
       ) : null}
     </>

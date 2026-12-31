@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from "re
 import { ErrorCielo, llamar, supabaseCielo } from "@/lib/cielo/api";
 import type { Estado, Mesa, ResumenImportacion, Venta } from "@/lib/cielo/tipos";
 import {
-  descargar, desglose, dinero, ESTADOS, ESTADOS_TAB, fechaHora, generarCsv, nivel,
+  descargar, desglose, dinero, ESTADOS, ESTADOS_BOL, ESTADOS_TAB, fechaHora, generarCsv, nivel,
 } from "@/lib/cielo/util";
 import { Formulario } from "./formulario";
 import plano from "./plano.webp";
@@ -25,9 +25,11 @@ const CADA_MS = 5000;
 let claves = 0;
 const nuevaClave = () => ++claves;
 
+const suma = (vs: Venta[], f: (v: Venta) => number) => vs.reduce((a, v) => a + f(v), 0);
+
 type Panel =
   | { tipo: "mesa"; mesa: Mesa; venta?: Venta; clave: number }
-  | { tipo: "taburete"; venta?: Venta; clave: number }
+  | { tipo: "venta"; boleta: boolean; venta?: Venta; clave: number }
   | { tipo: "movimientos" }
   | { tipo: "importar"; op: string; datos: unknown; resumen: ResumenImportacion };
 
@@ -123,8 +125,8 @@ export function CieloApp() {
 
   const { mesas, ventas, movimientos } = estado;
   const ventaDe = (id: string) => ventas.find((v) => v.mesa_id === id);
-  const suma = (vs: Venta[], f: (v: Venta) => number) => vs.reduce((a, v) => a + f(v), 0);
   const taburetes = ventas.filter((v) => v.taburete_no);
+  const boletas = ventas.filter((v) => v.boleta_no);
   const vendido = suma(ventas, (v) => v.total_cents);
   const cobrado = suma(ventas, (v) => v.pagado_cents);
   const porMetodo = (m: string) =>
@@ -135,8 +137,8 @@ export function CieloApp() {
 
   const abrirMesa = (mesa: Mesa) =>
     setPanel({ tipo: "mesa", mesa, venta: ventaDe(mesa.id), clave: nuevaClave() });
-  const abrirTaburete = (venta?: Venta) =>
-    setPanel({ tipo: "taburete", venta, clave: nuevaClave() });
+  const abrirVenta = (boleta: boolean, venta?: Venta) =>
+    setPanel({ tipo: "venta", boleta, venta, clave: nuevaClave() });
 
   const refrescarPanel = async () => {
     const e = await cargar();
@@ -148,7 +150,7 @@ export function CieloApp() {
           venta: e.ventas.find((v) => v.mesa_id === p.mesa.id),
         };
       }
-      if (p?.tipo === "taburete") {
+      if (p?.tipo === "venta") {
         const venta = e.ventas.find((v) => v.id === p.venta?.id);
         return p.venta && !venta ? null : { ...p, venta, clave: nuevaClave() };
       }
@@ -228,43 +230,22 @@ export function CieloApp() {
             ["Mesas abonadas", cuenta[2]],
             ["Mesas pagadas", cuenta[3]],
             ["Taburetes vendidos", suma(taburetes, (v) => v.personas)],
+            ["Boletas fuera de Purpl", suma(boletas, (v) => v.personas)],
           ].map(([a, b]) => (
             <span key={a}><small>{a}</small>{b}</span>
           ))}
         </div>
 
-        <section className="c-stools">
-          <div className="row between">
-            <h2>Taburetes</h2>
-            <button className="on" onClick={() => abrirTaburete()}>+ Vender taburetes</button>
-          </div>
-          <div className="c-summary">
-            {suma(taburetes, (v) => v.personas)} taburetes · {taburetes.length}{" "}
-            {taburetes.length === 1 ? "venta" : "ventas"} · Total {dinero(suma(taburetes, (v) => v.total_cents))}{" "}
-            · {dinero(suma(taburetes, (v) => v.pagado_cents))} cobrados ·{" "}
-            {dinero(suma(taburetes, (v) => v.total_cents - v.pagado_cents))} pendientes
-          </div>
-          <div className="c-stoolList">
-            {taburetes.toReversed().map((v) => (
-              <button key={v.id} className="item" onClick={() => abrirTaburete(v)}>
-                <span className={`num s${nivel(v)}`}>T{v.taburete_no}</span>
-                <span>
-                  {v.nombre}<br />
-                  <small>
-                    {v.personas} {v.personas === 1 ? "taburete" : "taburetes"} · {desglose(v.lineas)} ·{" "}
-                    {v.dentro}/{v.personas} dentro
-                  </small>
-                </span>
-                <span className="right">
-                  {ESTADOS_TAB[nivel(v)]}<br /><small>Debe {dinero(v.total_cents - v.pagado_cents)}</small>
-                </span>
-              </button>
-            ))}
-            {taburetes.length ? null : (
-              <small>Indica cuántos taburetes compra cada cliente y el precio por unidad.</small>
-            )}
-          </div>
-        </section>
+        <Ventas
+          titulo="Taburetes" boton="+ Vender taburetes" letra="T" unidad="taburete"
+          estados={ESTADOS_TAB} ventas={taburetes} alAbrir={(v) => abrirVenta(false, v)}
+          vacio="Indica cuántos taburetes compra cada cliente y el precio por unidad."
+        />
+        <Ventas
+          titulo="Boletas fuera de Purpl" boton="+ Vender boletas" letra="B" unidad="boleta"
+          estados={ESTADOS_BOL} ventas={boletas} alAbrir={(v) => abrirVenta(true, v)}
+          vacio="Registra aquí las boletas que vendas directo. Las de Purpl no se incluyen."
+        />
 
         <div className="grid">
           <section>
@@ -370,15 +351,16 @@ export function CieloApp() {
             <div className="row between" style={{ marginBottom: 14 }}>
               <h2>
                 {panel.tipo === "mesa" ? panel.mesa.id
-                  : panel.tipo === "taburete" ? (panel.venta ? `Venta T${panel.venta.taburete_no}` : "Vender taburetes")
+                  : panel.tipo === "venta" ? tituloVenta(panel.boleta, panel.venta)
                   : panel.tipo === "movimientos" ? "Movimientos" : "Importar copia"}
               </h2>
               <button type="button" onClick={() => setPanel(null)}>Cerrar</button>
             </div>
-            {panel.tipo === "mesa" || panel.tipo === "taburete" ? (
+            {panel.tipo === "mesa" || panel.tipo === "venta" ? (
               <Formulario
                 key={panel.clave}
                 mesa={panel.tipo === "mesa" ? panel.mesa : undefined}
+                boleta={panel.tipo === "venta" && panel.boleta}
                 venta={panel.venta}
                 actual={panel.venta && ventas.find((v) => v.id === panel.venta?.id)}
                 alTerminar={async (texto) => {
@@ -418,6 +400,55 @@ export function CieloApp() {
         ) : null}
       </dialog>
     </div>
+  );
+}
+
+const tituloVenta = (boleta: boolean, v?: Venta) =>
+  boleta
+    ? v ? `Boletas B${v.boleta_no}` : "Vender boletas"
+    : v ? `Venta T${v.taburete_no}` : "Vender taburetes";
+
+function Ventas({ titulo, boton, letra, unidad, estados, ventas, vacio, alAbrir }: {
+  titulo: string; boton: string; letra: "T" | "B"; unidad: string; estados: readonly string[];
+  ventas: Venta[]; vacio: string; alAbrir: (v?: Venta) => void;
+}) {
+  const [busca, setBusca] = useState("");
+  const q = busca.toLowerCase().trim();
+  const lista = ventas.filter((v) =>
+    `${letra}${v.boleta_no ?? v.taburete_no} ${v.nombre} ${v.telefono}`.toLowerCase().includes(q));
+  const cantidad = (n: number) => `${n} ${unidad}${n === 1 ? "" : "s"}`;
+  return (
+    <section className="c-stools">
+      <div className="row between">
+        <h2>{titulo}</h2>
+        <button className="on" onClick={() => alAbrir()}>{boton}</button>
+      </div>
+      <div className="c-summary">
+        {cantidad(suma(ventas, (v) => v.personas))} · {ventas.length}{" "}
+        {ventas.length === 1 ? "venta" : "ventas"} · Total {dinero(suma(ventas, (v) => v.total_cents))}{" "}
+        · {dinero(suma(ventas, (v) => v.pagado_cents))} cobrados ·{" "}
+        {dinero(suma(ventas, (v) => v.total_cents - v.pagado_cents))} pendientes
+      </div>
+      {ventas.length > 5 || q ? (
+        <input type="search" placeholder="Nombre o teléfono" aria-label={`Buscar en ${titulo}`}
+          value={busca} onChange={(e) => setBusca(e.target.value)} />
+      ) : null}
+      <div className="c-stoolList">
+        {lista.toReversed().map((v) => (
+          <button key={v.id} className="item" onClick={() => alAbrir(v)}>
+            <span className={`num s${nivel(v)}`}>{letra}{v.boleta_no ?? v.taburete_no}</span>
+            <span>
+              {v.nombre}<br />
+              <small>{cantidad(v.personas)} · {desglose(v.lineas)} · {v.dentro}/{v.personas} dentro</small>
+            </span>
+            <span className="right">
+              {estados[nivel(v)]}<br /><small>Debe {dinero(v.total_cents - v.pagado_cents)}</small>
+            </span>
+          </button>
+        ))}
+        {lista.length ? null : <small>{ventas.length ? "Sin coincidencias" : vacio}</small>}
+      </div>
+    </section>
   );
 }
 

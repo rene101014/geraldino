@@ -26,6 +26,7 @@ export type Venta = {
   id: string;
   mesa_id: string | null;
   taburete_no: number | null;
+  boleta_no: number | null;
   nombre: string;
   telefono: string;
   nota: string;
