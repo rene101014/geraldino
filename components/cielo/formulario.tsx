@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { ErrorCielo, llamar } from "@/lib/cielo/api";
 import type { Mesa, Venta } from "@/lib/cielo/tipos";
-import { aCentavos, desglose, dinero, etiqueta, fechaHora, METODOS } from "@/lib/cielo/util";
+import { aCentavos, BANCOS, conBanco, desglose, dinero, etiqueta, fechaHora, METODOS } from "@/lib/cielo/util";
 
 type Props = {
   mesa?: Mesa;
@@ -30,6 +30,8 @@ export function Formulario({ mesa, boleta, venta, actual, alTerminar, alCambiar,
   const [nota, setNota] = useState(venta?.nota ?? "");
   const [monto, setMonto] = useState("");
   const [metodo, setMetodo] = useState("");
+  const [banco, setBanco] = useState("");
+  const [otroBanco, setOtroBanco] = useState("");
   const [referencia, setReferencia] = useState("");
   const [error, setError] = useState<ErrorCielo | null>(null);
   const [ocupado, setOcupado] = useState(false);
@@ -72,6 +74,8 @@ export function Formulario({ mesa, boleta, venta, actual, alTerminar, alCambiar,
   const dentro = actual?.dentro ?? venta?.dentro ?? 0;
   const reservado = actual?.personas ?? venta?.personas ?? 0;
 
+  const destino = (banco === "Otro" ? otroBanco : banco).trim();
+
   const guardar = () => {
     if (saldo < 0) {
       setError(new ErrorCielo("El pago supera el saldo pendiente.", "validacion"));
@@ -81,7 +85,11 @@ export function Formulario({ mesa, boleta, venta, actual, alTerminar, alCambiar,
       setError(new ErrorCielo("Selecciona el método de pago.", "validacion"));
       return;
     }
-    if (pago && !confirm(`¿Registrar ${dinero(pago)} en ${id} por ${metodo}?`)) return;
+    if (pago && banco === "Otro" && !destino) {
+      setError(new ErrorCielo("Escribe el nombre del banco.", "validacion"));
+      return;
+    }
+    if (pago && !confirm(`¿Registrar ${dinero(pago)} en ${id} por ${metodo}${destino ? ` · ${destino}` : ""}?`)) return;
     void ejecutar("guardar", async (op) => {
       const r = await llamar<{ etiqueta: string }>("cielo_guardar_venta", {
         p_op: op,
@@ -92,7 +100,7 @@ export function Formulario({ mesa, boleta, venta, actual, alTerminar, alCambiar,
           version: venta?.version ?? null,
           nombre, telefono, nota,
           ...(mesa ? { personas: Number(personas), base_cents: base } : { lineas: grupos }),
-          pago: pago ? { monto_cents: pago, metodo, referencia } : null,
+          pago: pago ? { monto_cents: pago, metodo, referencia: conBanco(destino, referencia) } : null,
         },
       });
       await alTerminar(`${r.etiqueta} · ${nombre}: ${pago ? `pago de ${dinero(pago)} registrado.` : "guardado."}`);
@@ -222,8 +230,20 @@ export function Formulario({ mesa, boleta, venta, actual, alTerminar, alCambiar,
             </label>
           ))}
         </div>
+        <label>Banco donde se depositó
+          <select value={banco} onChange={(e) => setBanco(e.target.value)}>
+            <option value="">Sin banco</option>
+            {BANCOS.map((b) => <option key={b}>{b}</option>)}
+            <option>Otro</option>
+          </select>
+        </label>
+        {banco === "Otro" ? (
+          <label>Nombre del banco
+            <input maxLength={40} value={otroBanco} onChange={(e) => setOtroBanco(e.target.value)} />
+          </label>
+        ) : null}
         <label>Referencia
-          <input maxLength={200} value={referencia} onChange={(e) => setReferencia(e.target.value)} />
+          <input maxLength={150} value={referencia} onChange={(e) => setReferencia(e.target.value)} />
         </label>
 
         {error ? (

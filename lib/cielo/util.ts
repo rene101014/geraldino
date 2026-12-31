@@ -1,9 +1,18 @@
-import type { Estado, Linea, Venta } from "./tipos";
+import type { Estado, Linea, Pago, Venta } from "./tipos";
 
 export const ESTADOS = ["Disponible", "Reservada", "Abonada", "Pagada"] as const;
 export const ESTADOS_TAB = ["Disponible", "Reservado", "Abonado", "Pagado"] as const;
 export const ESTADOS_BOL = ["Disponible", "Sin pagar", "Abonada", "Pagada"] as const;
 export const METODOS = ["Efectivo", "Transferencia", "Tarjeta"] as const;
+export const BANCOS = ["Banreservas", "Popular", "BHD", "Scotiabank", "Santa Cruz", "Qik"] as const;
+
+// El banco viaja al inicio de la referencia ("Banco: Popular · 1234"): así sale
+// también en Movimientos y en la copia, sin cambiar la base de datos.
+export const conBanco = (banco: string, referencia: string) => {
+  const b = banco.replaceAll("·", " ").trim();
+  return b ? [`Banco: ${b}`, referencia.trim()].filter(Boolean).join(" · ") : referencia.trim();
+};
+export const bancoDe = (p: Pago) => /^Banco: ([^·]+)/.exec(p.referencia)?.[1].trim() ?? "";
 
 export const dinero = (cents: number) =>
   "RD$" + (cents / 100).toLocaleString("en-US", {
@@ -39,27 +48,43 @@ export function descargar(contenido: string, ext: "csv" | "json") {
 }
 
 export function generarCsv(e: Estado) {
-  const encabezado = [
-    "Mesa, taburete o boleta", "Estado", "Cliente", "Teléfono", "Personas", "Dentro",
-    "Cantidad (taburetes o boletas)", "Desglose", "Precio total RD$", "Extras anteriores",
-    "Precio extra RD$", "Subtotal extras RD$", "Total reserva RD$", "Cobrado RD$",
-    "Saldo RD$", "Notas", "Pagos y métodos",
+  const validos = (v: Venta) => v.pagos.filter((p) => !p.anulado_en);
+  const sumar = (pagos: Pago[], clave: (p: Pago) => string) => {
+    const m = new Map<string, number>();
+    pagos.forEach((p) => m.set(clave(p), (m.get(clave(p)) ?? 0) + p.monto_cents));
+    m.delete("");
+    return [...m];
+  };
+  // Con un solo pago basta el nombre; si se repartió, se indica cuánto en cada uno.
+  const repartir = (v: Venta, clave: (p: Pago) => string) => {
+    const partes = sumar(validos(v), clave);
+    return partes.length === 1 && partes[0][1] === v.pagado_cents
+      ? partes[0][0]
+      : partes.map(([n, c]) => `${n} ${dinero(c)}`).join(" + ");
+  };
+  // Solo lo vendido: mesas en el orden del plano, luego taburetes y boletas.
+  const ventas = [
+    ...e.mesas.flatMap((m) => e.ventas.filter((v) => v.mesa_id === m.id)),
+    ...e.ventas.filter((v) => v.taburete_no),
+    ...e.ventas.filter((v) => v.boleta_no),
   ];
-  const fila = (id: string, precio: number, v?: Venta) => [
-    id, ESTADOS[nivel(v)], v?.nombre, v?.telefono, v?.personas, v?.dentro,
-    v && !v.mesa_id ? v.personas : 0, v && !v.mesa_id ? desglose(v.lineas) : "",
-    (v?.base_cents ?? precio) / 100, v?.extra_cantidad ?? 0, (v?.extra_precio_cents ?? 0) / 100,
-    v ? (v.extra_cantidad * v.extra_precio_cents) / 100 : 0, v ? v.total_cents / 100 : 0,
-    v ? v.pagado_cents / 100 : 0, v ? (v.total_cents - v.pagado_cents) / 100 : 0, v?.nota,
-    v?.pagos
-      .filter((p) => !p.anulado_en)
-      .map((p) => `${p.metodo} ${p.referencia} ${dinero(p.monto_cents)} (${p.usuario}, ${fechaHora(p.fecha)})`)
-      .join(" | "),
-  ];
-  const filas = [
-    encabezado,
-    ...e.mesas.map((m) => fila(m.id, m.precio_cents, e.ventas.find((v) => v.mesa_id === m.id))),
-    ...e.ventas.filter((v) => !v.mesa_id).map((v) => fila(etiqueta(v), 0, v)),
+  const total = (f: (v: Venta) => number) => ventas.reduce((a, v) => a + f(v), 0) / 100;
+  const pagos = ventas.flatMap(validos);
+  const filas: unknown[][] = [
+    ["Mesa", "Cliente", "Teléfono", "Personas", "Total RD$", "Pagado RD$", "Pendiente RD$", "Forma de pago", "Banco", "Notas"],
+    ...ventas.map((v) => [
+      etiqueta(v), v.nombre, v.telefono, v.personas, v.total_cents / 100, v.pagado_cents / 100,
+      (v.total_cents - v.pagado_cents) / 100, repartir(v, (p) => p.metodo), repartir(v, bancoDe), v.nota,
+    ]),
+    ["TOTAL", "", "", ventas.reduce((a, v) => a + v.personas, 0), total((v) => v.total_cents),
+      total((v) => v.pagado_cents), total((v) => v.total_cents - v.pagado_cents)],
+    [],
+    ["COBRADO POR FORMA DE PAGO"],
+    ...sumar(pagos, (p) => p.metodo).map(([n, c]) => [n, c / 100]),
+    [],
+    ["COBRADO POR BANCO"],
+    ...sumar(pagos, (p) => bancoDe(p) || (p.metodo === "Efectivo" ? "Efectivo sin depositar" : "Sin banco indicado"))
+      .map(([n, c]) => [n, c / 100]),
   ];
   // El apóstrofo evita que Excel ejecute como fórmula un nombre como "=1+1".
   const celda = (x: unknown) =>
