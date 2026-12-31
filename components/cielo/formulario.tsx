@@ -105,8 +105,6 @@ export function Formulario({ mesa, boleta, venta, actual, alTerminar, alCambiar,
       await alCambiar();
     });
 
-  const pedirMotivo = (texto: string) => prompt(texto)?.trim();
-
   return (
     <>
       {vieja && !ocupado ? (
@@ -253,37 +251,69 @@ export function Formulario({ mesa, boleta, venta, actual, alTerminar, alCambiar,
               <br />Anulado por {p.anulado_usuario} · {fechaHora(p.anulado_en)} · {p.anulado_motivo}
             </small>
           ) : (
-            <button type="button" disabled={ocupado} onClick={() => {
-              const motivo = pedirMotivo(`Motivo para anular ${dinero(p.monto_cents)} en ${id} (solo corrige el registro)`);
-              if (motivo) {
-                void ejecutar(`anular${p.id}${motivo}`, async (op) => {
-                  await llamar("cielo_anular_pago", { p_op: op, p_pago: p.id, p_motivo: motivo });
-                  await alTerminar(`${id}: pago de ${dinero(p.monto_cents)} anulado.`);
-                });
-              }
-            }}>Anular</button>
+            <ConMotivo boton="Anular" confirmar="Anular pago" ocupado={ocupado}
+              texto={`Motivo para anular ${dinero(p.monto_cents)} en ${id} (solo corrige el registro)`}
+              alConfirmar={(motivo) => void ejecutar(`anular${p.id}${motivo}`, async (op) => {
+                await llamar("cielo_anular_pago", { p_op: op, p_pago: p.id, p_motivo: motivo });
+                await alTerminar(`${id}: pago de ${dinero(p.monto_cents)} anulado.`);
+              })} />
           )}
         </div>
       ))}
 
-      {venta && !pagado && !dentro ? (
+      {venta ? (
         <>
           <hr />
-          <button type="button" className="danger" disabled={ocupado} onClick={() => {
-            const motivo = pedirMotivo(boleta
-              ? `Motivo para cancelar las boletas de ${venta.nombre}`
-              : `Motivo para cancelar la reserva de ${venta.nombre} y liberar ${id}`);
-            if (motivo) {
-              void ejecutar(`cancelar${motivo}`, async (op) => {
+          {pagado || dentro ? (
+            <small>
+              {pagado
+                ? `Para cancelar ${boleta ? "esta venta" : "esta reserva"}, primero anula sus pagos (${dinero(pagado)}).`
+                : `No se puede cancelar: ya ${dentro === 1 ? "entró 1 persona" : `entraron ${dentro} personas`}.`}
+            </small>
+          ) : (
+            <ConMotivo boton={boleta ? "Cancelar venta" : "Cancelar reserva"} confirmar="Sí, cancelar" ocupado={ocupado}
+              texto={boleta
+                ? `Motivo para cancelar las boletas de ${venta.nombre}`
+                : `Motivo para cancelar la reserva de ${venta.nombre}${mesa ? ` y liberar ${id}` : ""}`}
+              alConfirmar={(motivo) => void ejecutar(`cancelar${motivo}`, async (op) => {
                 await llamar("cielo_cancelar_venta", {
                   p_op: op, p_venta: venta.id, p_version: venta.version, p_motivo: motivo,
                 });
                 await alTerminar(`${id}: ${boleta ? "venta" : "reserva"} cancelada.`);
-              });
-            }
-          }}>{boleta ? "Cancelar venta" : "Cancelar reserva"}</button>
+              })} />
+          )}
         </>
       ) : null}
     </>
+  );
+}
+
+// Pide el motivo dentro de la página. Con prompt() no pasaba nada, ni un aviso,
+// si se dejaba vacío o si el navegador bloqueaba la ventana.
+function ConMotivo({ boton, confirmar, texto, ocupado, alConfirmar }: {
+  boton: string; confirmar: string; texto: string; ocupado: boolean; alConfirmar: (motivo: string) => void;
+}) {
+  const [abierto, setAbierto] = useState(false);
+  const [motivo, setMotivo] = useState("");
+  const [falta, setFalta] = useState(false);
+  if (!abierto) {
+    return <button type="button" className="danger" disabled={ocupado} onClick={() => setAbierto(true)}>{boton}</button>;
+  }
+  return (
+    <form noValidate className="aviso" ref={(el) => el?.scrollIntoView({ block: "nearest" })} onSubmit={(e) => {
+      e.preventDefault();
+      const limpio = motivo.trim();
+      setFalta(limpio.length < 3);
+      if (limpio.length >= 3) alConfirmar(limpio);
+    }}>
+      <label>{texto}
+        <input autoFocus maxLength={300} value={motivo} aria-invalid={falta} onChange={(e) => setMotivo(e.target.value)} />
+      </label>
+      {falta ? <p className="danger" role="alert">Escribe el motivo (al menos 3 letras).</p> : null}
+      <div className="row">
+        <button className="danger" disabled={ocupado}>{ocupado ? "Un momento…" : confirmar}</button>
+        <button type="button" disabled={ocupado} onClick={() => setAbierto(false)}>Volver</button>
+      </div>
+    </form>
   );
 }
